@@ -100,7 +100,7 @@ const registrarLog = node({
     parameters: {
       resource: 'sheet', operation: 'append', authentication: 'oAuth2', documentId: { __rl: true, mode: 'id', value: '1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4', cachedResultName: 'Mesa Certa Base' }, sheetName: { __rl: true, mode: 'name', value: 'log_ia' },
       columns: { mappingMode: 'autoMapInputData', value: {}, schema: [] },
-      options: { cellFormat: 'RAW', handlingExtraData: 'ignoreIt' }
+      options: { cellFormat: 'RAW', handlingExtraData: 'ignoreIt', useAppend: true }
     },
     credentials: { googleSheetsOAuth2Api: { id: 'tEEr99WAkzaP6UMg', name: 'Google Sheets account' } }
   },

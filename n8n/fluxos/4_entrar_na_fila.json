@@ -50,7 +50,7 @@
           "appendAttribution": false
         }
       },
-      "id": "a0a6017c-5b9b-4a21-a905-b2114f3737a0",
+      "id": "aeae1b35-20a3-4820-b453-bc16b0d4591d",
       "name": "Formulário da fila",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.5,
@@ -58,7 +58,7 @@
         0,
         300
       ],
-      "webhookId": "12ab3cd9-6858-461b-b7a2-742fa6040d4f"
+      "webhookId": "841ec9de-2ede-4681-9276-4eec61967e76"
     },
     {
       "parameters": {
@@ -78,7 +78,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "3709e497-866e-429b-a624-8455ca92ecfd",
+      "id": "b6b2a5f6-168a-4d9d-ab1d-cb71ddd96d54",
       "name": "Ler config",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -106,7 +106,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "06ea1a3e-8c68-48a8-a9c9-d5d34efbef9e",
+      "id": "fc811bbf-618a-4f97-a1f6-2a321a175831",
       "name": "Ler reservas",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -135,7 +135,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "9511f113-68eb-4e1b-9565-9cd2b7dc3da5",
+      "id": "b951df64-764c-44c3-b67a-c5ec18903e1a",
       "name": "Ler fila",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -152,7 +152,7 @@
         "language": "javaScript",
         "jsCode": "// Mesa Certa | funções de apoio usadas em todos os nós de código\n\n// Converte o que vem da planilha em número: 0.62, \"0.62\", \"62%\", \"1,5\", \"\" -> NaN\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return NaN;\n  if (typeof v === 'number') return v;\n  let s = String(v).trim();\n  const pct = s.endsWith('%');\n  s = s.replace('%', '').replace(',', '.');\n  const x = parseFloat(s);\n  return pct ? x / 100 : x;\n}\n\n// Aba config (parametro | valor) -> { parametro: valor }\nfunction lerConfig(linhas) {\n  const cfg = {};\n  for (const l of linhas) {\n    if (l.parametro) cfg[String(l.parametro).trim()] = l.valor;\n  }\n  return cfg;\n}\n\n// Data e hora de agora no fuso de São Paulo, no formato \"2026-12-09 19:42\"\nfunction agoraSP() {\n  const p = new Intl.DateTimeFormat('en-CA', {\n    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});\n  return `${p.year}-${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}:${p.minute}`;\n}\n\nfunction limpar(texto, max) {\n  return String(texto ?? '').replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, max);\n}\n\n// Mesa Certa | estatística em JavaScript (mesma lógica do mesa_certa.py)\n\n// Chance de falta de cada reserva (regressão logística)\n// coef: { intercepto, antecedencia_dias, ..., confirmada }\nfunction probNoShow(r, coef, contexto) {\n  const z = coef.intercepto\n    + coef.antecedencia_dias * num(r.antecedencia_dias)\n    + coef.tamanho_grupo * num(r.tamanho_grupo)\n    + coef.primeira_reserva * num(r.primeira_reserva)\n    + coef.faltas_anteriores * num(r.faltas_anteriores)\n    + coef.fim_de_semana * contexto.fim_de_semana\n    + coef.chuva * contexto.chuva\n    + coef.confirmada * num(r.confirmada);\n  return 1 / (1 + Math.exp(-z));\n}\n\n// Distribuição do número de faltas (Poisson-binomial), por programação dinâmica\nfunction distribuicaoFaltas(ps) {\n  let dist = [1];\n  for (const p of ps) {\n    const nova = new Array(dist.length + 1).fill(0);\n    for (let k = 0; k < dist.length; k++) {\n      nova[k] += dist[k] * (1 - p);   // esta reserva aparece\n      nova[k + 1] += dist[k] * p;     // esta reserva falta\n    }\n    dist = nova;\n  }\n  return dist; // dist[k] = P(exatamente k faltas)\n}\n\nfunction fatorial(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }\n\n// Fila M/M/c com a fórmula de Erlang C\nfunction erlangC(chegadasPorHora, duracaoMin, mesas) {\n  const lam = chegadasPorHora, mu = 60 / duracaoMin, c = Math.floor(mesas);\n  if (c <= 0) return { estavel: false, mesas: c, ocupacao: Infinity, pEsperar: 1, esperaMediaMin: Infinity, taxaSaidaH: 0 };\n  const a = lam / mu, rho = a / c;\n  if (rho >= 1) return { estavel: false, mesas: c, ocupacao: rho, pEsperar: 1, esperaMediaMin: Infinity, taxaSaidaH: 0 };\n  let soma = 0;\n  for (let k = 0; k < c; k++) soma += Math.pow(a, k) / fatorial(k);\n  const topo = Math.pow(a, c) / fatorial(c) / (1 - rho);\n  const pEsperar = topo / (soma + topo);\n  const taxaSaidaH = c * mu - lam;\n  return { estavel: true, mesas: c, ocupacao: rho, pEsperar, esperaMediaMin: pEsperar / taxaSaidaH * 60, taxaSaidaH };\n}\n\n// Quanto tempo q% dos grupos não ultrapassam (planejamento do turno)\nfunction quantilEsperaMin(res, q) {\n  if (!res.estavel) return Infinity;\n  if (1 - q >= res.pEsperar) return 0;\n  return Math.log(res.pEsperar / (1 - q)) / res.taxaSaidaH * 60;\n}\n\n// Quantas mesas reservadas ceder para a fila sem passar do risco aceito\nfunction recomendar(ps, mesasTotal, chegadasPorHora, duracaoMin, riscoMax) {\n  const livresBase = mesasTotal - ps.length;\n  const dist = distribuicaoFaltas(ps);\n  const opcoes = [];\n  let acumulado = 0;\n  for (let k = 0; k <= ps.length; k++) {\n    const risco = k === 0 ? 0 : acumulado;   // P(faltas < k)\n    const fila = erlangC(chegadasPorHora, duracaoMin, livresBase + k);\n    opcoes.push({\n      mesas_cedidas: k,\n      mesas_para_fila: livresBase + k,\n      risco,\n      estavel: fila.estavel,\n      espera_media_min: fila.esperaMediaMin,\n      espera_p80_min: quantilEsperaMin(fila, 0.8),\n    });\n    acumulado += dist[k];\n  }\n  const dentro = opcoes.filter(o => o.risco <= riscoMax);\n  const estaveis = dentro.filter(o => o.estavel);\n  let escolha, alerta = null;\n  if (estaveis.length === 0) {\n    escolha = dentro[dentro.length - 1];\n    alerta = 'Fila instável mesmo cedendo mesas dentro do risco aceito: pare de aceitar grupos sem reserva ou ofereça reserva em outro horário.';\n  } else {\n    const melhor = Math.min(...estaveis.map(o => o.espera_media_min));\n    escolha = estaveis.find(o => o.espera_media_min <= melhor + 1);\n  }\n  return {\n    reservas: ps.length,\n    faltas_esperadas: ps.reduce((s, p) => s + p, 0),\n    mesas_livres_sem_ceder: livresBase,\n    recomendacao: escolha,\n    sem_ceder: opcoes[0],\n    alerta,\n    opcoes,\n  };\n}\n\n// Espera de quem entra AGORA na fila, sabendo quantos grupos estão na frente.\n// Se há gente esperando, todas as mesas da fila estão ocupadas. Cada mesa libera\n// em média a cada \"duracao\" minutos, então c mesas liberam uma vaga a cada duracao/c.\n// Com n grupos na frente, a espera é a soma de n+1 desses intervalos:\n// uma distribuição Erlang(n+1, c/duracao). Média = (n+1) * duracao / c.\nfunction esperaNaFila(nNaFrente, mesas, duracaoMin) {\n  const c = Math.max(1, Math.floor(mesas));\n  const k = nNaFrente + 1;\n  const taxa = c / duracaoMin; // vagas por minuto\n  const cdf = t => {\n    let s = 0, termo = 1;\n    for (let i = 0; i < k; i++) { if (i > 0) termo *= (taxa * t) / i; s += termo; }\n    return 1 - Math.exp(-taxa * t) * s;\n  };\n  const quantil = q => {\n    let lo = 0, hi = 10 * k / taxa;\n    for (let it = 0; it < 80; it++) { const m = (lo + hi) / 2; if (cdf(m) < q) lo = m; else hi = m; }\n    return (lo + hi) / 2;\n  };\n  return {\n    posicao: k,\n    minutos_por_vaga: duracaoMin / c,\n    media_min: k / taxa,\n    p20_min: quantil(0.2),\n    p80_min: quantil(0.8),\n  };\n}\n\n\n// Fluxo 4 | Calcular a espera de quem está entrando na fila\n// 1) Usa as reservas do turno (com a chance de falta calculada pela planilha) para decidir\n//    quantas mesas o restaurante pode ceder à fila, dentro do risco aceito.\n// 2) Com essas mesas e os grupos que já estão esperando, estima a espera de quem chega agora.\n\nconst f = $('Formulário da fila').first().json;\nconst cfg = lerConfig($('Ler config').all().map(i => i.json));\n\nconst nome = limpar(f.nome, 40) || 'Cliente';\nconst turno = ['19:00', '20:00', '21:00'].includes(String(f.turno)) ? String(f.turno) : '20:00';\nlet pessoas = Math.round(num(f.pessoas));\nif (!(pessoas >= 1)) pessoas = 2;\npessoas = Math.min(pessoas, 20);\n\nconst mesasTotal = num(cfg.mesas_total);\nconst duracao = num(cfg.duracao_media_min);\nconst chegadas = num(cfg['chegadas_' + turno.slice(0, 2) + 'h']);\nconst riscoMax = num(cfg.risco_max);\n\nconst reservasTurno = $('Ler reservas').all().map(i => i.json)\n  .filter(r => r.id_reserva && String(r.turno) === turno && !['cancelada', 'faltou'].includes(r.status));\nconst ps = reservasTurno.map(r => num(r.p_no_show)).filter(p => !isNaN(p));\nconst rec = recomendar(ps, mesasTotal, chegadas, duracao, riscoMax);\nconst mesasFila = rec.recomendacao.mesas_para_fila;\n\nconst naFrente = $('Ler fila').all().map(i => i.json)\n  .filter(g => g.id_grupo && String(g.turno) === turno && g.status === 'esperando').length;\nconst e = esperaNaFila(naFrente, mesasFila, duracao);\n\nconst de = Math.max(0, Math.round(e.p20_min));\nconst ate = Math.max(de + 1, Math.round(e.p80_min));\nconst raiz = String(cfg.url_n8n || '').replace(/\\/+$/, '');\n\nlet mensagem = `<b>${nome}, você é o ${e.posicao}º grupo da fila das ${turno}.</b><br><br>` +\n  `Com ${mesasFila} mesas atendendo a fila, uma mesa costuma liberar a cada ${Math.round(e.minutos_por_vaga)} minutos.<br>` +\n  `<b>Espera estimada: de ${de} a ${ate} minutos.</b><br><br>Avisaremos quando sua mesa estiver pronta.`;\nif (ate > 20 && raiz) {\n  mensagem += `<br><br>Prefere não esperar? <a href=\"${raiz}/form/mesa-certa-reserva\" target=\"_blank\">Reserve um horário pelo Comer Fora</a>.`;\n}\n\nreturn [{\n  json: {\n    id_grupo: 'F' + String(Date.now()).slice(-6),\n    nome,\n    tamanho_grupo: pessoas,\n    turno,\n    entrou_em: agoraSP(),\n    espera_estimada_min: Math.round(e.media_min),\n    espera_ate_min: ate,\n    status: 'esperando',\n    origem: 'app',\n    detalhes: {\n      mensagem_cliente: mensagem,\n      mesas_cedidas: rec.recomendacao.mesas_cedidas,\n      mesas_para_fila: mesasFila,\n      grupos_na_frente: naFrente,\n    },\n  },\n}];\n"
       },
-      "id": "edd8f377-7366-4fc8-b404-bedd77325bfe",
+      "id": "e0fef1bf-a104-4f7d-9ed4-a939aa3f5ab7",
       "name": "Calcular espera",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -184,10 +184,11 @@
         },
         "options": {
           "cellFormat": "RAW",
-          "handlingExtraData": "ignoreIt"
+          "handlingExtraData": "ignoreIt",
+          "useAppend": true
         }
       },
-      "id": "a7ba06bd-ae3a-4066-b1ad-9399eae95628",
+      "id": "8735fca0-3761-47ce-8f30-ee9976c27f9c",
       "name": "Salvar na fila",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -206,7 +207,7 @@
           "appendAttribution": false
         }
       },
-      "id": "11c520e2-6427-4317-a28c-0403dd90adf2",
+      "id": "02dd47ed-a958-4fc8-a8df-a0bcffc9cdea",
       "name": "Tela da fila",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.3,
@@ -214,7 +215,7 @@
         1440,
         300
       ],
-      "webhookId": "fbe58834-d441-424d-95f5-c7fa365dfc66"
+      "webhookId": "aea26ff6-ecdc-4d2c-bc20-9f4a778b5d52"
     }
   ],
   "connections": {

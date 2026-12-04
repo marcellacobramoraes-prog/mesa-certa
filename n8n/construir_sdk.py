@@ -55,6 +55,9 @@ def ler(var, nome, aba, pos, uma_vez, amostra, sempre_saida=False):
 
 def gravar(var, nome, aba, pos, operacao, amostra, chave=None):
     casar = f", matchingColumns: ['{chave}']" if chave else ""
+    # useAppend só no append: sem ele o n8n grava texto vazio nas colunas que o item não tem,
+    # inclusive p_no_show, e isso quebra a ARRAYFORMULA da aba reservas com #REF!.
+    anexar = ", useAppend: true" if operacao == "append" else ""
     return f"""const {var} = node({{
   type: 'n8n-nodes-base.googleSheets', version: 4.7,
   config: {{
@@ -62,7 +65,7 @@ def gravar(var, nome, aba, pos, operacao, amostra, chave=None):
     parameters: {{
       resource: 'sheet', operation: '{operacao}', authentication: 'oAuth2', {planilha(aba)},
       columns: {{ mappingMode: 'autoMapInputData', value: {{}}, schema: []{casar} }},
-      options: {{ cellFormat: 'RAW', handlingExtraData: 'ignoreIt' }}
+      options: {{ cellFormat: 'RAW', handlingExtraData: 'ignoreIt'{anexar} }}
     }},
     credentials: {CRED_SHEETS}
   }},

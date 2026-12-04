@@ -1,14 +1,14 @@
 # Mesa Certa | Etapa 3: fluxos do n8n
 
-> **Status em 04/12/2026:** os 4 fluxos já estão criados, testados de ponta a ponta e publicados na conta `marcellacobra.app.n8n.cloud`:
+> **Status em 04/12/2026:** tudo roda num fluxo só, **Case iFood | Mesa Certa (completo)**, publicado na conta `marcellacobra.app.n8n.cloud`. O canvas tem 4 faixas, cada uma com seu gatilho, sua nota e seu grupo. Os 4 fluxos separados de antes foram arquivados (dá para restaurar pelo n8n). Os endereços continuam os mesmos:
 > - Reserva: https://marcellacobra.app.n8n.cloud/form/mesa-certa-reserva
 > - Confirmações: https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes
 > - Resposta do cliente: https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009
 > - Fila: https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila
 >
-> A evolução do prompt (v1 para v2) e os testes reais estão em `n8n/prompts/HISTORICO.md`. Os arquivos em `n8n/sdk` são o mesmo fluxo no formato usado para criar direto na conta pelo Claude; os de `n8n/fluxos` servem para importar à mão.
+> A evolução do prompt (v1 para v2) e os testes reais estão em `n8n/prompts/HISTORICO.md`. O fluxo único é gerado por `n8n/construir_sdk_unico.py` (saída em `n8n/sdk/0_mesa_certa_completo.ts`). Os arquivos `n8n/sdk/1..4` e `n8n/fluxos/1..4` são as mesmas faixas como fluxos separados; os `.json` servem para importar à mão.
 
-Quatro fluxos, cada um disparado só quando alguém usa (nada roda sozinho, para não gastar as 1.000 execuções do trial).
+Quatro partes, cada uma disparada só quando alguém usa (nada roda sozinho, para não gastar as 1.000 execuções do trial). No fluxo único, os nós que leem a planilha levam o nome da faixa entre parênteses, por exemplo **Ler config (fila)**, porque o n8n exige nomes diferentes dentro do mesmo fluxo.
 
 | Fluxo | Quem usa | O que faz | Endereço depois de ativar |
 |---|---|---|---|
@@ -59,6 +59,7 @@ Na aba `config` da planilha, preencha `url_n8n` (célula amarela) com o endereç
 - **Tudo fica registrado** na aba `log_ia`: entrada, resposta bruta da IA, decisão, modelo e versão do prompt.
 - **Espera na fila.** Se há `n` grupos na frente, todas as mesas da fila estão ocupadas; com `c` mesas, uma vaga abre em média a cada `duração / c` minutos. A espera é a soma de `n + 1` desses intervalos (distribuição Erlang), e a tela mostra a faixa entre os percentis 20 e 80.
 - **Modelo do Gemini.** Fica na aba `config` (`modelo_ia`). Se o Google tirar o modelo do ar ou mudar o nível gratuito, troque o nome ali, sem mexer no fluxo.
+- **Por que os nós de "Salvar" usam a opção *Minimise API Calls* (`useAppend`).** Sem ela, o n8n grava texto vazio em toda coluna que o item não tem, inclusive `p_no_show`. Uma célula com texto vazio na coluna S bloqueia a fórmula de S1, e a coluna inteira vira `#REF!`: o fluxo de confirmações deixa de achar reservas de risco e a fila passa a ceder 0 mesas. Isso aconteceu de verdade em 04/12 e foi corrigido. Se a coluna voltar a mostrar `#REF!`, limpe `reservas!S2:S` e a fórmula se recompõe.
 
 ## Para mudar algo
 

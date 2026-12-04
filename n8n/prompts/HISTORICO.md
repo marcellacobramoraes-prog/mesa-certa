@@ -27,9 +27,14 @@ Duas mudanças, em camadas:
 
 Num dos testes, o Gemini respondeu **503 (modelo com alta demanda)** depois de 21 segundos. O fluxo não quebrou: a reserva ficou como "incerta" e o erro foi para a aba `log_ia`. Correção: o nó "Perguntar ao Gemini" agora tenta até 3 vezes, com 2 segundos de intervalo e limite de 15 segundos por tentativa.
 
+## Falha de integridade dos dados (04/12)
+
+Depois de uma reserva feita pelo formulário, a coluna `p_no_show` inteira virou `#REF!`. Causa: ao acrescentar a linha, o n8n gravava texto vazio em todas as colunas que o item não tinha, inclusive a S, e isso bloqueava a fórmula que calcula a chance de falta. Efeito silencioso e perigoso: nenhum erro aparecia, mas a página de confirmações deixaria de achar reservas de risco e a fila passaria a ceder 0 mesas (o teste mostrou "20 mesas atendendo a fila" em vez de 9). Correção: opção `useAppend` nos nós de gravação, que deixa as colunas ausentes intactas, e limpeza de `reservas!S2:S`. Novo teste: a reserva nova ganhou 21% de risco calculado pela planilha.
+
 ## Para contar na apresentação
 
 - Comecei com um prompt simples e **testei com mensagens difíceis de propósito**, inclusive uma tentativa de manipulação.
 - O teste mostrou um erro real, e corrigi em duas camadas: prompt e código.
 - O desenho "a IA classifica, a regra decide" foi o que impediu o pior cenário já na v1.
 - Cada resposta fica registrada com a versão do prompt na aba `log_ia`, então dá para auditar e comparar versões.
+- Nem todo risco é da IA: o erro mais perigoso que achei foi de integração (n8n apagando a fórmula sem dar erro). Por isso testo o resultado na planilha, não só se o fluxo "rodou".

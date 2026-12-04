@@ -84,7 +84,9 @@ def acrescentar(nome, pos, aba):
     return no(nome, "n8n-nodes-base.googleSheets", 4.6, pos, {
         "authentication": "oAuth2", "resource": "sheet", "operation": "append", **planilha(aba),
         "columns": {"mappingMode": "autoMapInputData", "value": {}, "matchingColumns": [], "schema": []},
-        "options": {"cellFormat": "RAW", "handlingExtraData": "ignoreIt"},
+        # useAppend: sem ele o n8n grava texto vazio nas colunas que o item não tem,
+        # inclusive p_no_show, e isso quebra a ARRAYFORMULA da aba reservas com #REF!.
+        "options": {"cellFormat": "RAW", "handlingExtraData": "ignoreIt", "useAppend": True},
     })
 
 
