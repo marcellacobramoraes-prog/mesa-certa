@@ -71,7 +71,7 @@
           "appendAttribution": false
         }
       },
-      "id": "7becc65d-aa43-42d9-a4b6-9475f6d22faa",
+      "id": "08a437f4-6e75-462b-a50b-65c268c37951",
       "name": "Formulário de reserva",
       "type": "n8n-nodes-base.formTrigger",
       "typeVersion": 2.5,
@@ -79,7 +79,7 @@
         0,
         300
       ],
-      "webhookId": "13e47c2a-7853-4354-b156-c27bd217e291"
+      "webhookId": "16cc3c1a-357b-411c-850c-8eb57471095d"
     },
     {
       "parameters": {
@@ -99,7 +99,7 @@
         "filtersUI": {},
         "options": {}
       },
-      "id": "f10d61c8-ccbd-40d3-b907-854aa3407672",
+      "id": "c04146ce-a01f-426a-b310-ce0d3e12eb8a",
       "name": "Ler config",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -115,7 +115,7 @@
         "language": "javaScript",
         "jsCode": "// Mesa Certa | funções de apoio usadas em todos os nós de código\n\n// Converte o que vem da planilha em número: 0.62, \"0.62\", \"62%\", \"1,5\", \"\" -> NaN\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return NaN;\n  if (typeof v === 'number') return v;\n  let s = String(v).trim();\n  const pct = s.endsWith('%');\n  s = s.replace('%', '').replace(',', '.');\n  const x = parseFloat(s);\n  return pct ? x / 100 : x;\n}\n\n// Aba config (parametro | valor) -> { parametro: valor }\nfunction lerConfig(linhas) {\n  const cfg = {};\n  for (const l of linhas) {\n    if (l.parametro) cfg[String(l.parametro).trim()] = l.valor;\n  }\n  return cfg;\n}\n\n// Data e hora de agora no fuso de São Paulo, no formato \"2026-12-09 19:42\"\nfunction agoraSP() {\n  const p = new Intl.DateTimeFormat('en-CA', {\n    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});\n  return `${p.year}-${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}:${p.minute}`;\n}\n\nfunction limpar(texto, max) {\n  return String(texto ?? '').replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, max);\n}\n\n// Fluxo 1 | Montar reserva\n// Recebe o formulário e a aba config e monta a linha que vai para a aba reservas.\n// A chance de falta (p_no_show) NÃO é calculada aqui: a própria planilha calcula.\n\nconst f = $('Formulário de reserva').first().json;\nconst cfg = lerConfig($('Ler config').all().map(i => i.json));\n\nconst nome = limpar(f.nome, 40) || 'Cliente';\nconst turno = ['19:00', '20:00', '21:00'].includes(String(f.turno)) ? String(f.turno) : '20:00';\n\nlet pessoas = Math.round(num(f.pessoas));\nif (!(pessoas >= 1)) pessoas = 2;\npessoas = Math.min(pessoas, 20);\n\n// Em produção, o histórico viria do iFood. Na demo, a pessoa escolhe no formulário.\nconst historico = String(f.historico || '');\nlet primeira = 0, faltas = 0;\nif (historico.startsWith('Primeira')) primeira = 1;\nelse if (historico.includes('2 vezes')) faltas = 2;\nelse if (historico.includes('1 vez')) faltas = 1;\n\n// Antecedência = dias entre hoje e a noite da reserva (config.data_noite)\nconst hoje = agoraSP().slice(0, 10);\nconst dataNoite = String(cfg.data_noite || hoje).slice(0, 10);\nconst dias = Math.round((Date.parse(dataNoite + 'T00:00:00Z') - Date.parse(hoje + 'T00:00:00Z')) / 86400000);\nconst antecedencia = Math.max(0, isNaN(dias) ? 0 : dias);\n\nconst agora = agoraSP();\nreturn [{\n  json: {\n    id_reserva: 'R' + String(Date.now()).slice(-6),\n    nome,\n    turno,\n    tamanho_grupo: pessoas,\n    antecedencia_dias: antecedencia,\n    primeira_reserva: primeira,\n    faltas_anteriores: faltas,\n    confirmada: 0,\n    status: 'pendente',\n    criada_em: agora,\n    atualizada_em: agora,\n  },\n}];\n"
       },
-      "id": "392febcc-d8a7-41e9-9fdc-b0293f82d459",
+      "id": "16814ca9-04d5-419a-8b65-a595fe6c1d28",
       "name": "Montar reserva",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -151,7 +151,7 @@
           "useAppend": true
         }
       },
-      "id": "50f57d08-df4f-4cb9-a6e2-73c4834c67b5",
+      "id": "9ae4f8ee-9dc7-46e7-be83-f242c439ae0b",
       "name": "Salvar reserva",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.6,
@@ -170,7 +170,7 @@
           "appendAttribution": false
         }
       },
-      "id": "c67cce21-6d90-4217-9480-d914e2244ad6",
+      "id": "b2a076ce-cbe1-421b-bc95-616af030f2f4",
       "name": "Tela de confirmação",
       "type": "n8n-nodes-base.form",
       "typeVersion": 2.3,
@@ -178,7 +178,7 @@
         960,
         300
       ],
-      "webhookId": "ec1825e1-7ea1-4e4e-89de-814d98dbf4b5"
+      "webhookId": "d4af1fdd-2507-40c8-9cce-d8894454d12e"
     }
   ],
   "connections": {

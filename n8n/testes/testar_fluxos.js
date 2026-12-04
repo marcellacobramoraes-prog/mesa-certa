@@ -95,6 +95,10 @@ const checar = (cond, msg) => { console.log((cond ? '  OK   ' : '  FALHOU ') + m
   let v = await validar(prep, gemini('{"vai_comparecer":"sim","atraso_min":30,"novo_tamanho_grupo":null,"certeza":"alta","resumo":"Confirma, 30 min atrasada"}'));
   checar(v.atualizar && v.status === 'confirmada' && v.confirmada === 1 && v.atraso_min === 30, `confirmação com atraso: ${v.detalhes.decisao}`);
   checar(v.detalhes.mensagem_cliente.includes('atraso de 30 min'), `mensagem: "${v.detalhes.mensagem_cliente}"`);
+  checar(v.ia_interpretacao === 'Vai comparecer: sim | Atraso: 30 min | Pessoas: sem mudança | Certeza: alta | Resumo: Confirma, 30 min atrasada',
+    `interpretação em texto: "${v.ia_interpretacao}"`);
+  checar(v.detalhes.log.saida_json.endsWith('| Decisão: confirmada (anotamos o atraso de 30 min)') && v.detalhes.log.resposta_bruta_ia.startsWith('{"vai_comparecer"'),
+    'log em texto com a decisão, e o JSON original guardado em resposta_bruta_ia');
 
   v = await validar(prep, gemini('```json\n{"vai_comparecer":"nao","atraso_min":null,"novo_tamanho_grupo":null,"certeza":"alta","resumo":"Cancelou"}\n```'));
   checar(v.status === 'cancelada', 'JSON dentro de bloco de código também é lido: cancelada');

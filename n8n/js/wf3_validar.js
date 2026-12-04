@@ -45,6 +45,20 @@ if (suspeita) {
   ia.resumo = 'Mensagem parece dar ordens ao sistema; a equipe confere.';
 }
 
+// Interpretação da IA em texto corrido, para ler direto na planilha.
+// O JSON original continua guardado na coluna resposta_bruta_ia da aba log_ia (auditoria).
+function textoIA(x) {
+  const vem = { sim: 'sim', nao: 'não', incerto: 'incerto' }[x.vai_comparecer] || 'incerto';
+  const certeza = { alta: 'alta', media: 'média', baixa: 'baixa' }[x.certeza] || 'baixa';
+  return [
+    `Vai comparecer: ${vem}`,
+    `Atraso: ${x.atraso_min ? x.atraso_min + ' min' : 'não informado'}`,
+    `Pessoas: ${x.novo_tamanho_grupo ? 'muda para ' + x.novo_tamanho_grupo : 'sem mudança'}`,
+    `Certeza: ${certeza}`,
+    `Resumo: ${x.resumo || 'sem resumo'}`,
+  ].join(' | ');
+}
+
 // 3) Regra de decisão
 const agora = agoraSP();
 let atualizar = false;
@@ -63,7 +77,7 @@ if (!r) {
   linha = {
     id_reserva: r.id_reserva,
     resposta_cliente: prep.mensagem,
-    ia_interpretacao: JSON.stringify(ia),
+    ia_interpretacao: textoIA(ia),
     ia_certeza: ia.certeza,
     atualizada_em: agora,
   };
@@ -98,9 +112,10 @@ return [{
         fluxo: 'resposta_cliente',
         id_referencia: r ? r.id_reserva : prep.codigo,
         entrada: prep.mensagem,
-        saida_json: (bruto || erro || '') + ' => decisão: ' + decisao,
+        saida_json: textoIA(ia) + ' | Decisão: ' + decisao,
         modelo_ia: prep.modelo_ia,
         versao_prompt: prep.versao_prompt,
+        resposta_bruta_ia: bruto || erro || '',
       },
     },
   },
