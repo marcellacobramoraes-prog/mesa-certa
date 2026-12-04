@@ -1,14 +1,14 @@
 # Mesa Certa | Etapa 3: fluxos do n8n
 
-> **Status em 04/12/2026:** tudo roda num fluxo só, **Case iFood | Mesa Certa (completo)**, publicado na conta `marcellacobra.app.n8n.cloud`. O canvas tem 4 faixas, cada uma com seu gatilho, sua nota e seu grupo. Os 4 fluxos separados de antes foram arquivados (dá para restaurar pelo n8n). Os endereços continuam os mesmos:
+> **Status em 04/12/2026:** tudo roda num fluxo só, **Case iFood | Mesa Certa (completo)**, publicado na conta `marcellacobra.app.n8n.cloud`. O canvas tem 7 faixas, cada uma com seu gatilho, sua nota e seu grupo: as 4 do cliente e do restaurante e, desde a Etapa 4, as 3 que o painel da recepção usa. Os 4 fluxos separados de antes foram arquivados (dá para restaurar pelo n8n). Os endereços continuam os mesmos:
 > - Reserva: https://marcellacobra.app.n8n.cloud/form/mesa-certa-reserva
 > - Confirmações: https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes
 > - Resposta do cliente: https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009
 > - Fila: https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila
 >
-> A evolução do prompt (v1 para v2) e os testes reais estão em `n8n/prompts/HISTORICO.md`. O fluxo único é gerado por `n8n/construir_sdk_unico.py` (saída em `n8n/sdk/0_mesa_certa_completo.ts`). Os arquivos `n8n/sdk/1..4` e `n8n/fluxos/1..4` são as mesmas faixas como fluxos separados; os `.json` servem para importar à mão.
+> A evolução do prompt (v1 para v2) e os testes reais estão em `n8n/prompts/HISTORICO.md`. O fluxo único é gerado por `n8n/construir_sdk_unico.py` (saída em `n8n/sdk/0_mesa_certa_completo.ts`). As faixas 5 a 7 ficam descritas em `n8n/faixas_painel.py`, que também gera `n8n/sdk/operacoes_painel.json` (as operações usadas para acrescentá-las ao fluxo publicado). Os arquivos `n8n/sdk/1..4` e `n8n/fluxos/1..4` são as faixas 1 a 4 como fluxos separados; os `.json` servem para importar à mão.
 
-Quatro partes, cada uma disparada só quando alguém usa (nada roda sozinho, para não gastar as 1.000 execuções do trial). No fluxo único, os nós que leem a planilha levam o nome da faixa entre parênteses, por exemplo **Ler config (fila)**, porque o n8n exige nomes diferentes dentro do mesmo fluxo.
+Sete partes, cada uma disparada só quando alguém usa (nada roda sozinho, para não gastar as 1.000 execuções do trial). No fluxo único, os nós que leem a planilha levam o nome da faixa entre parênteses, por exemplo **Ler config (fila)**, porque o n8n exige nomes diferentes dentro do mesmo fluxo.
 
 | Fluxo | Quem usa | O que faz | Endereço depois de ativar |
 |---|---|---|---|
@@ -16,6 +16,11 @@ Quatro partes, cada uma disparada só quando alguém usa (nada roda sozinho, par
 | 2. Enviar confirmações | Restaurante | Lista as reservas de risco e gera a mensagem de confirmação de cada uma | `/webhook/mesa-certa-confirmacoes` |
 | 3. Resposta do cliente | Cliente | O Gemini interpreta a resposta em texto livre; uma regra fixa decide o que muda | `/form/mesa-certa-resposta?codigo=N009` |
 | 4. Entrar na fila | Cliente | Calcula a posição e a espera estimada e grava na aba `fila` | `/form/mesa-certa-fila` |
+| 5. Painel: dados | Painel | Devolve config (sem a senha), modelo, reservas e fila em JSON | `GET /webhook/mesa-certa-painel` |
+| 6. Painel: ações | Painel | Só chuva, chegou, faltou, desfazer, sentou e desistiu; cada uma muda uma linha | `POST /webhook/mesa-certa-painel-acao` |
+| 7. Painel: resumo | Painel | O Gemini explica os números do turno; aceita só números e nomes curtos | `POST /webhook/mesa-certa-painel-resumo` |
+
+As faixas 5 a 7 recusam qualquer pedido sem o cabeçalho `x-painel-token` igual ao `token_painel` da aba `config` (célula B16). A senha fica só na planilha e nos Secrets do Streamlit; nunca vai no código nem volta nas respostas.
 
 O endereço completo é o da sua conta mais o caminho, por exemplo `https://seunome.app.n8n.cloud/form/mesa-certa-reserva`.
 

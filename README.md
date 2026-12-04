@@ -1,8 +1,8 @@
-# Mesa Certa | Etapa 1: cérebro estatístico
+# Mesa Certa
 
 Solução para o case AI Builder do iFood Comer Fora.
 A dor: **mesa reservada vazia enquanto existe fila na porta.**
-O princípio: **IA nas pontas, estatística no meio.** Quem decide é a conta deste repositório; o Claude (nas próximas etapas) só interpreta mensagens e explica a recomendação.
+O princípio: **IA nas pontas, estatística no meio.** Quem decide é a conta deste repositório; a IA generativa (Gemini, pelo n8n) só interpreta as mensagens dos clientes e explica a recomendação.
 
 ## Como rodar
 
@@ -73,9 +73,36 @@ Planilha "Mesa Certa Base", com 5 abas:
 
 ## Etapa 3: fluxos do n8n
 
-Veja `n8n/README.md`: quatro fluxos (nova reserva, confirmações, resposta do cliente com Gemini e fila), o passo a passo para importar e o roteiro de teste.
+Veja `n8n/README.md`. Tudo roda num fluxo só, **Case iFood | Mesa Certa (completo)**, com 7 faixas: nova reserva, confirmações, resposta do cliente com Gemini, fila e, para o painel, dados, ações e resumo com IA.
+
+## Etapa 4: painel da recepção (Streamlit)
+
+`painel/app.py` é o que a equipe do restaurante usa durante o turno:
+- **Recomendação do turno:** quantas mesas reservadas ceder para a fila, com o risco e a espera antes e depois.
+- **Reservas** ordenadas pela chance de falta, com o que o cliente respondeu (interpretado pela IA) e botões de "chegou", "faltou" e "desfazer".
+- **Por que essa chance?** decompõe a chance de cada reserva nos fatores da regressão logística (quanto cada um multiplica as chances).
+- **Fila** com "sentar o próximo" e "desistiu".
+- **Por que essa recomendação:** a distribuição Poisson-binomial das faltas e a tabela risco x espera para cada número de mesas cedidas.
+- **Resumo com IA:** o Gemini transforma os números num recado curto. Ele não muda a recomendação, e o n8n só deixa passar números e nomes curtos.
+- **Está chovendo:** muda a chuva na planilha, e a chance de falta de todas as reservas é recalculada na hora.
+
+O painel não tem acesso direto à planilha nem à chave do Gemini: tudo passa pelas faixas 5 a 7 do n8n, protegidas pela senha `token_painel` da aba `config`.
+
+**Rodar no computador:** `pip install -r painel/requirements.txt` e `streamlit run painel/app.py`. Sem configuração, abre em modo de demonstração com `painel/exemplo_dados.json`. Para ligar no n8n, crie `.streamlit/secrets.toml` (já está no `.gitignore`) com `N8N_URL` e `PAINEL_TOKEN`.
+
+**Testes:** `python painel/testar_painel.py` (contas, modo de demonstração e um n8n simulado) e `node n8n/testes/testar_painel.js` (nós de código das faixas 5 a 7).
+
+### Publicar no Streamlit Community Cloud
+1. Entre em share.streamlit.io com a conta do GitHub.
+2. **Create app**, escolha o repositório `mesa-certa`, branch `main` e o arquivo `painel/app.py`. Em **App URL**, dê um nome fácil, por exemplo `mesa-certa-ifood`.
+3. Em **Advanced settings > Secrets**, cole as duas linhas abaixo, trocando o valor da senha pelo da célula B16 da aba `config`:
+   ```
+   N8N_URL = "https://marcellacobra.app.n8n.cloud"
+   PAINEL_TOKEN = "valor da célula B16"
+   ```
+4. **Deploy**. Leva uns 3 minutos. Se o painel abrir sem o aviso de "modo de demonstração", está ligado no n8n.
+5. O Community Cloud põe o app para dormir depois de 12 horas sem visitas. No dia da apresentação, abra o link um pouco antes para ele já estar acordado.
 
 ## Próximas etapas
 
-- **Etapa 4:** painel da recepção no Streamlit, publicado num link.
 - **Etapa 5:** business case no Excel, slide do processo e ensaio.

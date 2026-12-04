@@ -5,11 +5,17 @@ Cada parte vira uma faixa horizontal no canvas. Como o n8n exige nomes de nó ú
 os nós de leitura ganham o nome da faixa entre parênteses, por exemplo "Ler config (fila)",
 e o JavaScript de cada faixa é ajustado para apontar para esses nomes.
 
+As faixas 5 a 7 (painel da recepção) vêm de faixas_painel.py.
+
 Saída: n8n/sdk/0_mesa_certa_completo.ts
 """
 
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+import faixas_painel  # noqa: E402  (faixas 5 a 7: painel da recepção)
 
 PASTA = Path(__file__).parent
 ID_PLANILHA = "1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4"
@@ -136,7 +142,7 @@ RESERVAS_AMOSTRA = ("[{ id_reserva: 'N009', nome: 'Lia', turno: '20:00', tamanho
                     "primeira_reserva: 0, faltas_anteriores: 2, confirmada: 0, status: 'pendente', "
                     "confirmacao_enviada_em: '', p_no_show: 0.62 }]")
 
-c = "import { workflow, node, trigger, sticky, ifElse, expr } from '@n8n/workflow-sdk';\n\n"
+c = "import { workflow, node, trigger, sticky, ifElse, switchCase, expr } from '@n8n/workflow-sdk';\n\n"
 
 # ============================================================ faixa 1: nova reserva
 r1 = {"Formulário de reserva": "1. Formulário de reserva", "Ler config": "Ler config (reserva)"}
@@ -287,6 +293,9 @@ notas = [
 for var, texto, nos, cor in notas:
     c += f"const {var} = sticky({s(texto)}, {nos}, {{ color: {cor} }});\n"
 
+# ============================================================ faixas 5 a 7: painel (ver faixas_painel.py)
+c += faixas_painel.sdk_declaracoes()
+
 c += """
 export default workflow('mesa-certa-completo', 'Case iFood | Mesa Certa (completo)', { settings: { timezone: 'America/Sao_Paulo', executionOrder: 'v1', saveManualExecutions: true } })
   .add(formReserva).to(lerConfig1).to(montarReserva).to(salvarReserva).to(telaReserva)
@@ -299,8 +308,8 @@ export default workflow('mesa-certa-completo', 'Case iFood | Mesa Certa (complet
   .group('Reserva', [lerConfig1, montarReserva, salvarReserva, telaReserva], { description: 'Lê a config, monta a reserva, grava na aba reservas e mostra o código ao cliente' })
   .group('Confirmações', [lerReservas2, lerConfig2, selecionar, responderPagina, separar, marcarEnviada], { description: 'Seleciona as reservas de risco, mostra as mensagens e marca o envio na planilha' })
   .group('Resposta com IA', [lerReservas3, lerConfig3, preparar, gemini, validar, temAtualizacao, atualizarReserva, prepararLog, registrarLog, telaResposta], { description: 'Gemini classifica a resposta, a regra fixa decide, a reserva é atualizada e tudo vai para o log_ia' })
-  .group('Fila', [lerConfig4, lerReservas4, lerFila, calcularEspera, salvarFila, telaFila], { description: 'Decide quantas mesas ceder, estima a espera de quem chega e grava o grupo na aba fila' });
-"""
+  .group('Fila', [lerConfig4, lerReservas4, lerFila, calcularEspera, salvarFila, telaFila], { description: 'Decide quantas mesas ceder, estima a espera de quem chega e grava o grupo na aba fila' })
+""" + faixas_painel.sdk_montagem() + ";\n"
 
 saida = PASTA / "sdk" / "0_mesa_certa_completo.ts"
 saida.write_text(c, encoding="utf-8")

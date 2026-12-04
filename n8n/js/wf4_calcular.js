@@ -19,7 +19,8 @@ const riscoMax = num(cfg.risco_max);
 
 const reservasTurno = $('Ler reservas').all().map(i => i.json)
   .filter(r => r.id_reserva && String(r.turno) === turno && !['cancelada', 'faltou'].includes(r.status));
-const ps = reservasTurno.map(r => num(r.p_no_show)).filter(p => !isNaN(p));
+// Quem já chegou (marcado no painel da recepção) não tem mais chance de faltar.
+const ps = reservasTurno.map(r => r.status === 'chegou' ? 0 : num(r.p_no_show)).filter(p => !isNaN(p));
 const rec = recomendar(ps, mesasTotal, chegadas, duracao, riscoMax);
 const mesasFila = rec.recomendacao.mesas_para_fila;
 

@@ -38,3 +38,9 @@ Depois de uma reserva feita pelo formulário, a coluna `p_no_show` inteira virou
 - O desenho "a IA classifica, a regra decide" foi o que impediu o pior cenário já na v1.
 - Cada resposta fica registrada com a versão do prompt na aba `log_ia`, então dá para auditar e comparar versões.
 - Nem todo risco é da IA: o erro mais perigoso que achei foi de integração (n8n apagando a fórmula sem dar erro). Por isso testo o resultado na planilha, não só se o fluxo "rodou".
+
+## Resumo do turno para o painel (prompt resumo_painel v1, 04/12)
+
+Segundo uso de IA no projeto, agora na saída. O painel calcula tudo em Python e manda ao n8n **só números e nomes curtos**; o nó "Preparar resumo para a IA" confere e limita cada campo (turno só 19h, 20h ou 21h; nomes só com letras, até 20 caracteres, no máximo 3; números presos a intervalos). Como nenhum texto livre chega ao Gemini por esse caminho, não há como injetar instruções por ele.
+
+Primeiro teste real (turno das 20h): o Gemini escreveu 4 frases, usou só os números enviados, manteve a recomendação de ceder 1 mesa com 6% de risco e sugeriu confirmar primeiro com Lia, Karen e Otávio. A resposta bruta e o texto limpo foram para a aba `log_ia`.
