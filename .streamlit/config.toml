@@ -1,9 +1,25 @@
 [theme]
 base = "light"
-primaryColor = "#B3141F"
+primaryColor = "#EA1D2C"
 backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F6F6F6"
-textColor = "#222222"
+secondaryBackgroundColor = "#F5F5F5"
+textColor = "#3E3E3E"
+linkColor = "#EA1D2C"
+borderColor = "#E6E6E6"
+showWidgetBorder = true
+baseRadius = "10px"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap, sans-serif"
+headingFontWeights = [800, 700, 700]
+dataframeHeaderBackgroundColor = "#FAFAFA"
+redColor = "#EA1D2C"
+greenColor = "#1F8A5B"
+
+[theme.sidebar]
+backgroundColor = "#FAFAFA"
+secondaryBackgroundColor = "#FFFFFF"
+
+[client]
+toolbarMode = "minimal"
 
 [browser]
 gatherUsageStats = false

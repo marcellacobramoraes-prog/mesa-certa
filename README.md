@@ -77,7 +77,8 @@ Veja `n8n/README.md`. Tudo roda num fluxo só, **Case iFood | Mesa Certa (comple
 
 ## Etapa 4: painel da recepção (Streamlit)
 
-`painel/app.py` é o que a equipe do restaurante usa durante o turno:
+`painel/app.py` é o que a equipe do restaurante usa durante o turno. Visual no estilo do Portal do Parceiro (vermelho, branco e cinza, fonte Plus Jakarta Sans), sem emojis.
+- **Dashboard geral:** a noite inteira consolidada: reservas, faltas esperadas, mesas liberadas para a fila, confirmações a enviar, uso das mesas por turno e espera média antes e depois da recomendação.
 - **Recomendação do turno:** quantas mesas reservadas ceder para a fila, com o risco e a espera antes e depois.
 - **Reservas** ordenadas pela chance de falta, com o que o cliente respondeu (interpretado pela IA) e botões de "chegou", "faltou" e "desfazer".
 - **Por que essa chance?** decompõe a chance de cada reserva nos fatores da regressão logística (quanto cada um multiplica as chances).

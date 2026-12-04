@@ -58,6 +58,13 @@ a3 = analisar_turno(estavel, "20:00")
 checar(a3["alerta"] is not None and numeros_para_resumo(a3)["espera_recomendada_min"] is None,
        "fila instável: alerta e espera infinita vira null para a IA")
 
+# ------------------------------------------------------------------ 1b) visual
+import re  # noqa: E402
+fonte_app = (PASTA / "app.py").read_text(encoding="utf-8")
+emojis = re.findall("[\U0001F300-\U0001FAFF\u2600-\u27BF\u2705\u2714]", fonte_app)
+checar(not emojis, f"nenhum emoji no painel {emojis[:5]}")
+checar("IA nas pontas, estatística no meio ·" not in fonte_app, "rodapé antigo removido")
+
 # ------------------------------------------------------------------ 2) modo de demonstração
 print("\n2) App em modo de demonstração")
 for var in ("N8N_URL", "PAINEL_TOKEN"):
@@ -66,11 +73,13 @@ at = AppTest.from_file(APP, default_timeout=60).run()
 checar(not at.exception, "abre sem erro")
 t = textos(at)
 checar("Modo de demonstração" in t, "avisa que está sem n8n")
-checar("Pode ceder 1 mesa reservada" in t and "4%" not in t.split("Pode ceder")[0], "recomendação das 20h aparece")
-checar([m.value for m in at.metric][:3] == ["12", "2,4", "9"], f"métricas: {[m.value for m in at.metric]}")
-checar(all(b.disabled for b in at.button if b.label in ("Chegou", "Gerar resumo do turno")), "ações e IA desligadas")
+checar("Ceder 1 mesa reservada para a fila" in t, "recomendação das 20h aparece")
+checar('<div class="valor">28</div>' in t and '<div class="valor">2,4</div>' not in t, "dashboard: 28 reservas na noite")
+checar('Mesas liberadas para a fila</div><div class="valor">1</div>' in t, "dashboard: 1 mesa liberada na noite")
+checar(len(at.get("vega_lite_chart")) >= 3, f"gráficos desenhados: {len(at.get('vega_lite_chart'))}")
+checar(all(b.disabled for b in at.button if b.label == "Chegou" or b.label.startswith("Gerar resumo")), "ações e IA desligadas")
 at.segmented_control(key="turno").set_value("19:00").run()
-checar("Não ceda mesas reservadas agora" in textos(at) and "A fila já anda bem" in textos(at), "19h: não ceder, fila já anda bem")
+checar("Manter todas as mesas reservadas" in textos(at) and "A fila já anda bem" in textos(at), "19h: manter reservas, fila já anda bem")
 checar(not at.exception, "troca de turno sem erro")
 
 # ------------------------------------------------------------------ 3) com um n8n de mentira
@@ -141,13 +150,13 @@ next(b for b in at.button if b.label == "Chegou").click().run()
 checar(any(p[3] == {"acao": "chegou", "id_reserva": "N009"} for p in estado["pedidos"]), "botão Chegou manda N009")
 checar("Lia chegou" in textos(at) and not at.exception, "aviso de chegada aparece")
 
-next(b for b in at.button if b.label.startswith("Sentar o próximo")).click().run()
+next(b for b in at.button if b.label.startswith("Chamar o próximo")).click().run()
 checar(any(p[3] == {"acao": "sentou", "id_grupo": "F001"} for p in estado["pedidos"]), "sentar o próximo manda o primeiro da fila (F001)")
 
-next(b for b in at.button if b.label == "Gerar resumo do turno").click().run()
+next(b for b in at.button if b.label.startswith("Gerar resumo")).click().run()
 pedido_resumo = next(p for p in estado["pedidos"] if p[1].endswith("resumo"))
 checar(set(pedido_resumo[3]) >= {"turno", "mesas_cedidas", "risco", "maiores_riscos"}, "resumo manda só os números do turno")
-checar(any("confirme com a Lia" in i.value for i in at.info), "texto da IA aparece no painel")
+checar(any("confirme com a Lia" in m.value for m in at.markdown), "texto da IA aparece no painel")
 checar(not at.exception, "nenhum erro em toda a sequência")
 
 os.environ["PAINEL_TOKEN"] = "errada"
