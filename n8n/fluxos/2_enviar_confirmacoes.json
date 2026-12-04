@@ -1,0 +1,246 @@
+{
+  "name": "Mesa Certa 2 | Enviar confirmações",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "mesa-certa-confirmacoes",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "c9908517-1c4a-4838-a472-f102c45cb720",
+      "name": "Abrir confirmações",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "92bc954d-5b21-4809-9d38-ada9e0c0fbef"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "reservas",
+          "mode": "name"
+        },
+        "filtersUI": {},
+        "options": {}
+      },
+      "id": "f80b1dc2-d4c8-401b-a7c6-9e17f9403b7c",
+      "name": "Ler reservas",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        240,
+        300
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "config",
+          "mode": "name"
+        },
+        "filtersUI": {},
+        "options": {}
+      },
+      "id": "72774bc7-7bd1-4242-8286-ff6d8751e7ab",
+      "name": "Ler config",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        480,
+        300
+      ],
+      "alwaysOutputData": true,
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// ============================================================================\n// Mesa Certa | cérebro estatístico em JavaScript\n// Mesma lógica do mesa_certa.py, para rodar dentro dos nós \"Code\" do n8n.\n// Este bloco é copiado automaticamente para os fluxos por construir_fluxos.py.\n// ============================================================================\n\n// Converte o que vem da planilha em número: 0.62, \"0.62\", \"62%\", \"1,5\", \"\" -> NaN\nfunction num(v) {\n  if (v === null || v === undefined || v === '') return NaN;\n  if (typeof v === 'number') return v;\n  let s = String(v).trim();\n  const pct = s.endsWith('%');\n  s = s.replace('%', '').replace(',', '.');\n  const x = parseFloat(s);\n  return pct ? x / 100 : x;\n}\n\n// Aba config (parametro | valor) -> { parametro: valor }\nfunction lerConfig(linhas) {\n  const cfg = {};\n  for (const l of linhas) {\n    if (l.parametro) cfg[String(l.parametro).trim()] = l.valor;\n  }\n  return cfg;\n}\n\n// Chance de falta de cada reserva (regressão logística)\n// coef: { intercepto, antecedencia_dias, ..., confirmada }\nfunction probNoShow(r, coef, contexto) {\n  const z = coef.intercepto\n    + coef.antecedencia_dias * num(r.antecedencia_dias)\n    + coef.tamanho_grupo * num(r.tamanho_grupo)\n    + coef.primeira_reserva * num(r.primeira_reserva)\n    + coef.faltas_anteriores * num(r.faltas_anteriores)\n    + coef.fim_de_semana * contexto.fim_de_semana\n    + coef.chuva * contexto.chuva\n    + coef.confirmada * num(r.confirmada);\n  return 1 / (1 + Math.exp(-z));\n}\n\n// Distribuição do número de faltas (Poisson-binomial), por programação dinâmica\nfunction distribuicaoFaltas(ps) {\n  let dist = [1];\n  for (const p of ps) {\n    const nova = new Array(dist.length + 1).fill(0);\n    for (let k = 0; k < dist.length; k++) {\n      nova[k] += dist[k] * (1 - p);   // esta reserva aparece\n      nova[k + 1] += dist[k] * p;     // esta reserva falta\n    }\n    dist = nova;\n  }\n  return dist; // dist[k] = P(exatamente k faltas)\n}\n\nfunction fatorial(n) { let f = 1; for (let i = 2; i <= n; i++) f *= i; return f; }\n\n// Fila M/M/c com a fórmula de Erlang C\nfunction erlangC(chegadasPorHora, duracaoMin, mesas) {\n  const lam = chegadasPorHora, mu = 60 / duracaoMin, c = Math.floor(mesas);\n  if (c <= 0) return { estavel: false, mesas: c, ocupacao: Infinity, pEsperar: 1, esperaMediaMin: Infinity, taxaSaidaH: 0 };\n  const a = lam / mu, rho = a / c;\n  if (rho >= 1) return { estavel: false, mesas: c, ocupacao: rho, pEsperar: 1, esperaMediaMin: Infinity, taxaSaidaH: 0 };\n  let soma = 0;\n  for (let k = 0; k < c; k++) soma += Math.pow(a, k) / fatorial(k);\n  const topo = Math.pow(a, c) / fatorial(c) / (1 - rho);\n  const pEsperar = topo / (soma + topo);\n  const taxaSaidaH = c * mu - lam;\n  return { estavel: true, mesas: c, ocupacao: rho, pEsperar, esperaMediaMin: pEsperar / taxaSaidaH * 60, taxaSaidaH };\n}\n\n// Quanto tempo q% dos grupos não ultrapassam (planejamento do turno)\nfunction quantilEsperaMin(res, q) {\n  if (!res.estavel) return Infinity;\n  if (1 - q >= res.pEsperar) return 0;\n  return Math.log(res.pEsperar / (1 - q)) / res.taxaSaidaH * 60;\n}\n\n// Quantas mesas reservadas ceder para a fila sem passar do risco aceito\nfunction recomendar(ps, mesasTotal, chegadasPorHora, duracaoMin, riscoMax) {\n  const livresBase = mesasTotal - ps.length;\n  const dist = distribuicaoFaltas(ps);\n  const opcoes = [];\n  let acumulado = 0;\n  for (let k = 0; k <= ps.length; k++) {\n    const risco = k === 0 ? 0 : acumulado;   // P(faltas < k)\n    const fila = erlangC(chegadasPorHora, duracaoMin, livresBase + k);\n    opcoes.push({\n      mesas_cedidas: k,\n      mesas_para_fila: livresBase + k,\n      risco,\n      estavel: fila.estavel,\n      espera_media_min: fila.esperaMediaMin,\n      espera_p80_min: quantilEsperaMin(fila, 0.8),\n    });\n    acumulado += dist[k];\n  }\n  const dentro = opcoes.filter(o => o.risco <= riscoMax);\n  const estaveis = dentro.filter(o => o.estavel);\n  let escolha, alerta = null;\n  if (estaveis.length === 0) {\n    escolha = dentro[dentro.length - 1];\n    alerta = 'Fila instável mesmo cedendo mesas dentro do risco aceito: pare de aceitar grupos sem reserva ou ofereça reserva em outro horário.';\n  } else {\n    const melhor = Math.min(...estaveis.map(o => o.espera_media_min));\n    escolha = estaveis.find(o => o.espera_media_min <= melhor + 1);\n  }\n  return {\n    reservas: ps.length,\n    faltas_esperadas: ps.reduce((s, p) => s + p, 0),\n    mesas_livres_sem_ceder: livresBase,\n    recomendacao: escolha,\n    sem_ceder: opcoes[0],\n    alerta,\n    opcoes,\n  };\n}\n\n// Espera de quem entra AGORA na fila, sabendo quantos grupos estão na frente.\n// Se há gente esperando, todas as mesas da fila estão ocupadas. Cada mesa libera\n// em média a cada \"duracao\" minutos, então c mesas liberam uma vaga a cada duracao/c.\n// Com n grupos na frente, a espera é a soma de n+1 desses intervalos:\n// uma distribuição Erlang(n+1, c/duracao). Média = (n+1) * duracao / c.\nfunction esperaNaFila(nNaFrente, mesas, duracaoMin) {\n  const c = Math.max(1, Math.floor(mesas));\n  const k = nNaFrente + 1;\n  const taxa = c / duracaoMin; // vagas por minuto\n  const cdf = t => {\n    let s = 0, termo = 1;\n    for (let i = 0; i < k; i++) { if (i > 0) termo *= (taxa * t) / i; s += termo; }\n    return 1 - Math.exp(-taxa * t) * s;\n  };\n  const quantil = q => {\n    let lo = 0, hi = 10 * k / taxa;\n    for (let it = 0; it < 80; it++) { const m = (lo + hi) / 2; if (cdf(m) < q) lo = m; else hi = m; }\n    return (lo + hi) / 2;\n  };\n  return {\n    posicao: k,\n    minutos_por_vaga: duracaoMin / c,\n    media_min: k / taxa,\n    p20_min: quantil(0.2),\n    p80_min: quantil(0.8),\n  };\n}\n\n// Data e hora de agora no fuso de São Paulo, no formato \"2026-12-09 19:42\"\nfunction agoraSP() {\n  const p = new Intl.DateTimeFormat('en-CA', {\n    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',\n    hour: '2-digit', minute: '2-digit', hour12: false,\n  }).formatToParts(new Date()).reduce((o, x) => (o[x.type] = x.value, o), {});\n  return `${p.year}-${p.month}-${p.day} ${p.hour === '24' ? '00' : p.hour}:${p.minute}`;\n}\n\nfunction limpar(texto, max) {\n  return String(texto ?? '').replace(/[\\u0000-\\u001f]/g, ' ').trim().slice(0, max);\n}\n\n// Fluxo 2 | Selecionar reservas de risco e montar a página de confirmações\n// Quem recebe mensagem: reservas pendentes, com chance de falta >= limite_confirmacao,\n// que ainda não receberam confirmação. A mensagem é um modelo fixo: aqui não precisa de IA.\n// Parâmetros opcionais na URL: ?turno=20:00  e  ?todos=1 (reenviar para quem já recebeu)\n\nconst req = $('Abrir confirmações').first().json;\nconst q = req.query || {};\nconst headers = req.headers || {};\nconst turnoFiltro = q.turno ? String(q.turno) : null;\nconst reenviar = String(q.todos || '') === '1';\n\nconst cfg = lerConfig($('Ler config').all().map(i => i.json));\nconst limite = isNaN(num(cfg.limite_confirmacao)) ? 0.25 : num(cfg.limite_confirmacao);\nconst host = headers['x-forwarded-host'] || headers.host || '';\nconst raiz = String(cfg.url_n8n || '').replace(/\\/+$/, '') || (host ? 'https://' + host : '');\nconst linkResposta = raiz + '/form/mesa-certa-resposta';\n\nconst reservas = $('Ler reservas').all().map(i => i.json).filter(r => r.id_reserva);\nconst alvo = reservas\n  .filter(r => r.status === 'pendente')\n  .filter(r => reenviar || !r.confirmacao_enviada_em)\n  .filter(r => num(r.p_no_show) >= limite)\n  .filter(r => !turnoFiltro || String(r.turno) === turnoFiltro)\n  .sort((a, b) => num(b.p_no_show) - num(a.p_no_show));\n\nconst esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;');\nconst restaurante = cfg.restaurante || 'o restaurante';\n\nconst cartoes = alvo.map(r => {\n  const link = `${linkResposta}?codigo=${encodeURIComponent(r.id_reserva)}`;\n  const texto = `Oi, ${r.nome}! Sua mesa para ${r.tamanho_grupo} pessoas hoje às ${r.turno} em ${restaurante} está garantida. ` +\n    `Você confirma? Responda do seu jeito: confirmar, avisar atraso, mudar o número de pessoas ou cancelar.`;\n  return `<div class=\"card\">\n    <div class=\"topo\"><b>${esc(r.nome)}</b> · ${esc(r.turno)} · ${esc(r.tamanho_grupo)} pessoas\n      <span class=\"risco\">${Math.round(num(r.p_no_show) * 100)}% de chance de falta</span></div>\n    <div class=\"msg\">${esc(texto)}</div>\n    <a class=\"botao\" href=\"${esc(link)}\" target=\"_blank\" rel=\"noopener\">Responder como ${esc(r.nome)}</a>\n  </div>`;\n}).join('\\n');\n\nconst vazio = `<p class=\"vazio\">Nenhuma reserva pendente está acima do limite de ${Math.round(limite * 100)}%.\n  Para mostrar de novo as que já receberam mensagem, abra este link com <code>?todos=1</code> no final.</p>`;\n\nconst html = `<!DOCTYPE html><html lang=\"pt-BR\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Confirmações | Mesa Certa</title>\n<style>\n  body { font-family: Arial, sans-serif; background: #f6f6f6; margin: 0; padding: 24px; color: #222; }\n  h1 { font-size: 20px; margin: 0 0 4px; } .sub { color: #666; margin: 0 0 20px; font-size: 14px; }\n  .card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); max-width: 560px; }\n  .topo { font-size: 15px; margin-bottom: 8px; } .risco { float: right; color: #b3141f; font-size: 13px; }\n  .msg { background: #dcf8c6; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; margin-bottom: 10px; }\n  .botao { display: inline-block; background: #b3141f; color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 8px; font-size: 14px; }\n  .vazio { color: #555; max-width: 560px; }\n</style></head><body>\n<h1>Mensagens de confirmação</h1>\n<p class=\"sub\">Simulação do envio por WhatsApp. ${alvo.length} reserva(s) com risco a partir de ${Math.round(limite * 100)}%${turnoFiltro ? ' no turno das ' + esc(turnoFiltro) : ''}.</p>\n${alvo.length ? cartoes : vazio}\n</body></html>`;\n\nconst agora = agoraSP();\nreturn [{\n  json: {\n    html,\n    atualizacoes: alvo.map(r => ({ id_reserva: r.id_reserva, confirmacao_enviada_em: agora, atualizada_em: agora })),\n  },\n}];\n"
+      },
+      "id": "df55d78d-9b03-4d0a-b1da-c0234f3c61d8",
+      "name": "Selecionar e montar página",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8b69d8dc-7f37-488d-a28d-53a4121491a5",
+      "name": "Responder com a página",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Fluxo 2 | Uma linha por reserva que recebeu mensagem (se não houver nenhuma, o fluxo termina aqui)\nreturn $('Selecionar e montar página').first().json.atualizacoes.map(a => ({ json: a }));\n"
+      },
+      "id": "3a9c7164-36a9-4f27-b51f-5001a8ee5596",
+      "name": "Separar atualizações",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "reservas",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "id_reserva"
+          ],
+          "schema": []
+        },
+        "options": {
+          "cellFormat": "RAW",
+          "handlingExtraData": "ignoreIt"
+        }
+      },
+      "id": "0863d5b7-2b31-41ee-910f-5236f113970b",
+      "name": "Marcar como enviada",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.6,
+      "position": [
+        1440,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Abrir confirmações": {
+      "main": [
+        [
+          {
+            "node": "Ler reservas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler reservas": {
+      "main": [
+        [
+          {
+            "node": "Ler config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler config": {
+      "main": [
+        [
+          {
+            "node": "Selecionar e montar página",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Selecionar e montar página": {
+      "main": [
+        [
+          {
+            "node": "Responder com a página",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Responder com a página": {
+      "main": [
+        [
+          {
+            "node": "Separar atualizações",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Separar atualizações": {
+      "main": [
+        [
+          {
+            "node": "Marcar como enviada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

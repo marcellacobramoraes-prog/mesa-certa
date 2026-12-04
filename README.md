@@ -62,9 +62,20 @@ A virada "começou a chover" é uma ótima mudança ao vivo para a demo.
 5. **Faltas independentes** entre reservas (um grupo de amigos que desiste junto quebraria isso).
 6. **Chuva só mexe no no-show**, não na quantidade de gente que chega sem reserva.
 
+## Etapa 2: banco de dados (Google Sheets)
+
+Planilha "Mesa Certa Base", com 5 abas:
+- `config`: parâmetros do restaurante (valores em azul são entradas, como mesas, risco máximo, chuva e o modelo de IA).
+- `modelo`: coeficientes da regressão, odds ratios por fórmula e métricas de teste.
+- `reservas`: uma linha por reserva. A coluna `p_no_show` é calculada pela própria planilha, com a mesma fórmula do Python, e muda na hora se a chuva mudar ou o cliente confirmar.
+- `fila`: grupos esperando mesa.
+- `log_ia`: tudo o que a IA recebeu e respondeu, com a decisão tomada e a versão do prompt.
+
+## Etapa 3: fluxos do n8n
+
+Veja `n8n/README.md`: quatro fluxos (nova reserva, confirmações, resposta do cliente com Gemini e fila), o passo a passo para importar e o roteiro de teste.
+
 ## Próximas etapas
 
-- **Etapa 2:** estrutura das abas no Google Sheets (reservas, fila, configuração).
-- **Etapa 3:** n8n com formulário de reserva, confirmação automática, Claude interpretando as respostas e formulário da fila.
-- **Etapa 4:** painel no Streamlit, publicado num link.
+- **Etapa 4:** painel da recepção no Streamlit, publicado num link.
 - **Etapa 5:** business case no Excel, slide do processo e ensaio.
