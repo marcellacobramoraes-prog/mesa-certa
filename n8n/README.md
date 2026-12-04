@@ -1,5 +1,13 @@
 # Mesa Certa | Etapa 3: fluxos do n8n
 
+> **Status em 04/12/2026:** os 4 fluxos já estão criados, testados de ponta a ponta e publicados na conta `marcellacobra.app.n8n.cloud`:
+> - Reserva: https://marcellacobra.app.n8n.cloud/form/mesa-certa-reserva
+> - Confirmações: https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes
+> - Resposta do cliente: https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009
+> - Fila: https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila
+>
+> A evolução do prompt (v1 para v2) e os testes reais estão em `n8n/prompts/HISTORICO.md`. Os arquivos em `n8n/sdk` são o mesmo fluxo no formato usado para criar direto na conta pelo Claude; os de `n8n/fluxos` servem para importar à mão.
+
 Quatro fluxos, cada um disparado só quando alguém usa (nada roda sozinho, para não gastar as 1.000 execuções do trial).
 
 | Fluxo | Quem usa | O que faz | Endereço depois de ativar |

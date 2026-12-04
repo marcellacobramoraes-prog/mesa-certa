@@ -16,18 +16,19 @@ from pathlib import Path
 
 PASTA = Path(__file__).parent
 ID_PLANILHA = "1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4"
-VERSAO_PROMPT = "v1"
+VERSAO_PROMPT = "v2"
 PROMPT = (PASTA / "prompts" / f"interpretar_resposta_{VERSAO_PROMPT}.txt").read_text(encoding="utf-8").strip()
-CEREBRO = (PASTA / "js" / "cerebro.js").read_text(encoding="utf-8")
+UTIL = (PASTA / "js" / "util.js").read_text(encoding="utf-8")
+ESTATISTICA = (PASTA / "js" / "estatistica.js").read_text(encoding="utf-8")
 
 
 def uid():
     return str(uuid.uuid4())
 
 
-def codigo(arquivo, com_cerebro=True, extra=""):
+def codigo(arquivo, com_cerebro=True, extra="", com_estatistica=False):
     js = (PASTA / "js" / arquivo).read_text(encoding="utf-8")
-    partes = [CEREBRO] if com_cerebro else []
+    partes = ([UTIL] if com_cerebro else []) + ([ESTATISTICA] if com_estatistica else [])
     if extra:
         partes.append(extra)
     partes.append(js)
@@ -180,8 +181,8 @@ gemini = no("Perguntar ao Gemini", "n8n-nodes-base.httpRequest", 4.2, X(4), {
     "sendBody": True,
     "specifyBody": "json",
     "jsonBody": "={{ JSON.stringify($json.corpo) }}",
-    "options": {"timeout": 30000},
-}, onError="continueRegularOutput")
+    "options": {"timeout": 15000},
+}, onError="continueRegularOutput", retryOnFail=True, maxTries=3, waitBetweenTries=2000)
 
 se = no("Tem algo a atualizar?", "n8n-nodes-base.if", 2.2, [6 * 240, 300], {
     "conditions": {
@@ -232,7 +233,7 @@ f4 = fluxo("Mesa Certa 4 | Entrar na fila", [
     ler("Ler config", X(1), "config", uma_vez=False),
     ler("Ler reservas", X(2), "reservas"),
     ler("Ler fila", X(3), "fila"),
-    code("Calcular espera", X(4), codigo("wf4_calcular.js")),
+    code("Calcular espera", X(4), codigo("wf4_calcular.js", com_estatistica=True)),
     acrescentar("Salvar na fila", X(5), "fila"),
     tela_final("Tela da fila", X(6), "Você está na fila",
                "={{ $('Calcular espera').first().json.detalhes.mensagem_cliente }}"),

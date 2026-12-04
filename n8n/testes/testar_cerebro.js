@@ -1,7 +1,7 @@
 // Confere o cerebro.js contra os números do Python (mesa_certa.py)
 const fs = require('fs');
 const path = require('path');
-eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'cerebro.js'), 'utf8'));
+eval(fs.readFileSync(path.join(__dirname, '..', 'js', 'util.js'), 'utf8') + '\n' + fs.readFileSync(path.join(__dirname, '..', 'js', 'estatistica.js'), 'utf8'));
 
 let ok = true;
 const checar = (cond, msg) => { console.log((cond ? '  OK   ' : '  FALHOU ') + msg); ok = ok && cond; };

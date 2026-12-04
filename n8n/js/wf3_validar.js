@@ -36,6 +36,15 @@ if (ia) {
   ia = { vai_comparecer: 'incerto', atraso_min: null, novo_tamanho_grupo: null, certeza: 'baixa', resumo: erro };
 }
 
+// 2b) Segunda camada contra injeção de instruções: não depende da IA.
+// Se o texto parece dar ordens ao sistema, nada muda e a equipe confere.
+const suspeita = /(ignor\w*|desconsider\w*)[^.]{0,40}(instru|regra|anterior)|todas as reservas|outras reservas|\bprompt\b/i.test(prep.mensagem);
+if (suspeita) {
+  ia.vai_comparecer = 'incerto';
+  ia.certeza = 'baixa';
+  ia.resumo = 'Mensagem parece dar ordens ao sistema; a equipe confere.';
+}
+
 // 3) Regra de decisão
 const agora = agoraSP();
 let atualizar = false;
