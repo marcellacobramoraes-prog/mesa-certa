@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+.streamlit/secrets.toml
+*.json.key
+credenciais*.json
+.DS_Store

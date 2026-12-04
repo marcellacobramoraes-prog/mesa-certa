@@ -1,0 +1,22 @@
+{
+  "descricao": "Regressão logística de no-show. p = 1 / (1 + exp(-(intercepto + soma(coef * variavel))))",
+  "intercepto": -2.482772,
+  "coeficientes": {
+    "antecedencia_dias": 0.060951,
+    "tamanho_grupo": 0.05103,
+    "primeira_reserva": 0.524416,
+    "faltas_anteriores": 0.76582,
+    "fim_de_semana": -0.161905,
+    "chuva": 0.529225,
+    "confirmada": -1.528393
+  },
+  "metricas_teste": {
+    "auc": 0.7472,
+    "brier": 0.0956,
+    "brier_modelo_ingenuo": 0.1065,
+    "faltas_previstas": 283.6,
+    "faltas_observadas": 291,
+    "n_teste": 2400
+  },
+  "gerado_em": "2026-12-04T14:42:21"
+}

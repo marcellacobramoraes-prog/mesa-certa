@@ -1,0 +1,10 @@
+{
+  "Intercept": -2.5,
+  "antecedencia_dias": 0.06,
+  "tamanho_grupo": 0.08,
+  "primeira_reserva": 0.5,
+  "faltas_anteriores": 0.7,
+  "fim_de_semana": -0.25,
+  "chuva": 0.6,
+  "confirmada": -1.6
+}
