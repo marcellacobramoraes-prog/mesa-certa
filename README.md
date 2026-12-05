@@ -19,12 +19,14 @@ Princípio de projeto: **IA nas pontas, estatística no meio.** A IA generativa 
 
 | O que | Quem usa | Link |
 |---|---|---|
+| Painel da recepção | Equipe do restaurante | https://mesa-certa-dwvrblfexfn29t3rhltjrs.streamlit.app |
+| Documentação do projeto | Avaliadores | https://docs.google.com/document/d/1HDXCp6AyEXVIcgtiJgkLSBPf_mnvji4rKw8C42fvXu0 |
 | Fazer uma reserva | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-reserva |
 | Responder à confirmação (exemplo: reserva N009) | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009 |
 | Entrar na fila de espera | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila |
 | Mensagens de confirmação do turno | Restaurante | https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes |
 
-Abrir a página de mensagens de confirmação registra o envio na planilha. Restaurante e clientes são fictícios.
+Abrir a página de mensagens de confirmação registra o envio na planilha. Se o painel ficar mais de 12 horas sem visitas, a primeira abertura leva alguns segundos a mais. Restaurante e clientes são fictícios.
 
 ## Arquitetura
 
