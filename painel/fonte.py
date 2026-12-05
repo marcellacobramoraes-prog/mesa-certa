@@ -52,7 +52,7 @@ class Fonte:
         dados = self._pedir("GET", "mesa-certa-painel")
         if not dados.get("ok"):
             raise FonteErro(f"O n8n recusou o pedido: {dados.get('erro', 'motivo desconhecido')}. "
-                            "Confira se PAINEL_TOKEN nos Secrets é igual ao token_painel da aba config.")
+                            "Confira se PAINEL_TOKEN nos Secrets é igual ao token_painel da planilha privada (aba token).")
         return dados
 
     def acao(self, **corpo):

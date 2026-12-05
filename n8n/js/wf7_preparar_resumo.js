@@ -5,11 +5,12 @@
 // PROMPT_RESUMO e VERSAO_RESUMO são inseridos pelo construir_sdk_unico.py a partir de n8n/prompts/.
 
 const req = $('Painel: resumo').first().json;
+const tokenCerto = String(lerConfig($('Ler token').all().map(i => i.json)).token_painel || '').trim();
 const corpo = req.body || {};
 const cfg = lerConfig($('Ler config').all().map(i => i.json));
 const token = String((req.headers || {})['x-painel-token'] || '');
 
-if (!cfg.token_painel || token !== String(cfg.token_painel).trim()) {
+if (!tokenCerto || token !== tokenCerto) {
   return [{ json: { ok: false, resposta: { ok: false, erro: 'token inválido' } } }];
 }
 

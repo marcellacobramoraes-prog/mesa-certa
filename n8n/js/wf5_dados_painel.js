@@ -1,13 +1,15 @@
 // Fluxo 5 | Dados do painel da recepção
 // Junta config, modelo, reservas e fila num JSON limpo para o painel em Streamlit.
-// O painel manda a senha simples (token_painel da aba config) no cabeçalho x-painel-token.
+// O painel manda a senha simples no cabeçalho x-painel-token. A senha certa fica numa
+// planilha privada (aba token), separada da planilha compartilhada.
 // A senha nunca volta na resposta.
 
 const req = $('Painel: dados').first().json;
+const tokenCerto = String(lerConfig($('Ler token').all().map(i => i.json)).token_painel || '').trim();
 const cfgBruta = lerConfig($('Ler config').all().map(i => i.json));
 const token = String((req.headers || {})['x-painel-token'] || '');
 
-if (!cfgBruta.token_painel || token !== String(cfgBruta.token_painel).trim()) {
+if (!tokenCerto || token !== tokenCerto) {
   return [{ json: { ok: false, erro: 'token inválido' } }];
 }
 

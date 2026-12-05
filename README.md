@@ -25,6 +25,7 @@ Princípio de projeto: **IA nas pontas, estatística no meio.** A IA generativa 
 | Responder à confirmação (exemplo: reserva N009) | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009 |
 | Entrar na fila de espera | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila |
 | Mensagens de confirmação do turno | Restaurante | https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes |
+| Planilha com os dados (somente leitura) | Avaliadores | https://docs.google.com/spreadsheets/d/1RhjyefpenFp-UxMYHl8B-fbKhSTzfYJj8CYDLy5_6S4/edit?usp=sharing |
 
 Abrir a página de mensagens de confirmação registra o envio na planilha. Se o painel ficar mais de 12 horas sem visitas, a primeira abertura leva alguns segundos a mais. Restaurante e clientes são fictícios.
 
@@ -69,7 +70,7 @@ flowchart LR
 - Validação do formato e dos limites de cada campo devolvido.
 - Novas tentativas e tempo-limite nas chamadas ao Gemini; se a IA falhar, a reserva fica para a equipe conferir.
 - Registro de toda entrada, interpretação, decisão, modelo, versão do prompt e resposta bruta na aba `log_ia`.
-- Rotas do painel protegidas por token; nenhuma chave no repositório.
+- Rotas do painel protegidas por token, guardado numa planilha privada separada; nenhuma chave no repositório nem na planilha compartilhada.
 
 A evolução dos prompts e os testes reais, incluindo uma tentativa de manipulação que levou à versão 2, estão em [`n8n/prompts/HISTORICO.md`](n8n/prompts/HISTORICO.md).
 
@@ -150,7 +151,7 @@ python testes.py           # testes por caminhos independentes
 pip install -r painel/requirements.txt
 streamlit run painel/app.py
 ```
-Sem configuração, o painel abre em modo de demonstração com `painel/exemplo_dados.json`. Para ligá-lo ao n8n, defina `N8N_URL` e `PAINEL_TOKEN` em `.streamlit/secrets.toml` (fora do controle de versão) ou nos Secrets do Streamlit Community Cloud. O token é o valor de `token_painel` na aba `config`.
+Sem configuração, o painel abre em modo de demonstração com `painel/exemplo_dados.json`. Para ligá-lo ao n8n, defina `N8N_URL` e `PAINEL_TOKEN` em `.streamlit/secrets.toml` (fora do controle de versão) ou nos Secrets do Streamlit Community Cloud. O token é o valor de `token_painel` numa planilha privada, separada da planilha de dados (ver [`n8n/README.md`](n8n/README.md)).
 
 **Fluxos do n8n:** ver [`n8n/README.md`](n8n/README.md).
 

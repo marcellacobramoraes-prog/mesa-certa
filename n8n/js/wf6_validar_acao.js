@@ -9,6 +9,7 @@
 // Qualquer outra coisa é recusada, sem escrever nada.
 
 const req = $('Painel: ações').first().json;
+const tokenCerto = String(lerConfig($('Ler token').all().map(i => i.json)).token_painel || '').trim();
 const corpo = req.body || {};
 const cfg = lerConfig($('Ler config').all().map(i => i.json));
 const token = String((req.headers || {})['x-painel-token'] || '');
@@ -18,7 +19,7 @@ function recusar(erro) {
   return [{ json: { aba: 'nenhuma', resposta: { ok: false, erro } } }];
 }
 
-if (!cfg.token_painel || token !== String(cfg.token_painel).trim()) return recusar('token inválido');
+if (!tokenCerto || token !== tokenCerto) return recusar('token inválido');
 
 const acao = String(corpo.acao || '').trim();
 

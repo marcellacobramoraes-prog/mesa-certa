@@ -12,7 +12,7 @@ Toda a automação roda num único fluxo, **Case iFood | Mesa Certa (completo)**
 | 6. Painel: ações | Painel | Aceita só chuva, chegou, faltou, desfazer, sentou e desistiu; cada ação muda uma linha | `POST /webhook/mesa-certa-painel-acao` |
 | 7. Painel: resumo | Painel | O Gemini explica os números do turno; aceita só números e nomes curtos | `POST /webhook/mesa-certa-painel-resumo` |
 
-As faixas 5 a 7 recusam qualquer pedido sem o cabeçalho `x-painel-token` igual ao `token_painel` da aba `config`. O token fica só na planilha e nos Secrets do painel; não está no código nem volta nas respostas.
+As faixas 5 a 7 recusam qualquer pedido sem o cabeçalho `x-painel-token` igual ao `token_painel` de uma planilha privada (aba `token`), separada da planilha Mesa Certa Base. Assim a planilha de dados pode ser compartilhada para leitura sem expor o token. O token fica só na planilha privada e nos Secrets do painel; não está no código nem volta nas respostas.
 
 ## Como funciona por dentro
 
@@ -49,7 +49,7 @@ As faixas 5 a 7 recusam qualquer pedido sem o cabeçalho `x-painel-token` igual 
    - **Header Auth**, com *Name* `x-goog-api-key` e *Value* igual à chave do Gemini.
 3. **Fluxos:** importe os arquivos de `fluxos/` (*Workflows > Import from File*) e selecione as credenciais nos nós do Google Sheets e no nó **Perguntar ao Gemini**. O fluxo completo, com as faixas do painel, está em `sdk/0_mesa_certa_completo.ts`, no formato do Workflow SDK.
 4. **Publicação:** formulários e pré-preenchimento pelo link (`?codigo=N009`) só funcionam pela URL de produção, com o fluxo publicado.
-5. **Planilha:** preencha `url_n8n` na aba `config` com o endereço da instância (os links das mensagens usam esse valor) e defina um `token_painel` para o painel.
+5. **Planilhas:** preencha `url_n8n` na aba `config` com o endereço da instância (os links das mensagens usam esse valor). Crie uma segunda planilha, privada, com uma aba `token` nas colunas `parametro | valor` e a linha `token_painel | <senha>`, e aponte para ela os nós **Ler token** das faixas 5 a 7 (`ID_PLANILHA_TOKEN` em `faixas_painel.py`).
 
 ## Roteiro de teste
 
