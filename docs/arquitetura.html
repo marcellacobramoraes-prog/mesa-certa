@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 1600px; height: 860px; background: #fff; font-family: Inter, sans-serif; color: #3E3E3E; position: relative; }
+  .caixa { position: absolute; background: #fff; border: 2px solid #E3E3E3; border-radius: 16px; padding: 22px 24px; }
+  .caixa h3 { font-size: 22px; font-weight: 800; color: #2B2B2B; margin-bottom: 4px; }
+  .caixa .sub { font-size: 15px; color: #717171; margin-bottom: 14px; }
+  .caixa ul { list-style: none; }
+  .caixa li { font-size: 16px; padding: 7px 0; border-top: 1px solid #F0F0F0; }
+  .caixa li:first-child { border-top: none; }
+  .caixa li b { color: #2B2B2B; }
+  .destaque { border-color: #EA1D2C; box-shadow: 0 0 0 4px #FDE8EA; }
+  .etiqueta { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+              color: #EA1D2C; margin-bottom: 6px; }
+  .num { display: inline-block; width: 24px; height: 24px; border-radius: 6px; background: #EA1D2C; color: #fff;
+         font-size: 13px; font-weight: 800; text-align: center; line-height: 24px; margin-right: 8px; }
+  .num.cinza { background: #3F3F46; }
+  .rotulo { position: absolute; line-height: 1.25; text-align: center; font-size: 14px; font-weight: 700; color: #3E3E3E; background: #fff; padding: 2px 8px;
+            border-radius: 999px; border: 1px solid #E3E3E3; }
+  svg { position: absolute; left: 0; top: 0; }
+</style></head><body>
+<svg width="1600" height="860">
+  <defs>
+    <marker id="seta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9A9AA0"/>
+    </marker>
+  </defs>
+  <line x1="372" y1="205" x2="546" y2="262" stroke="#9A9AA0" stroke-width="2.5" marker-end="url(#seta)"/>
+  <line x1="372" y1="575" x2="546" y2="505" stroke="#9A9AA0" stroke-width="2.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+  <line x1="1014" y1="335" x2="1186" y2="335" stroke="#9A9AA0" stroke-width="2.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+  <line x1="1014" y1="515" x2="1186" y2="625" stroke="#9A9AA0" stroke-width="2.5" marker-start="url(#seta)" marker-end="url(#seta)"/>
+  <line x1="1375" y1="166" x2="1375" y2="201" stroke="#9A9AA0" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#seta)"/>
+</svg>
+
+<div class="caixa" style="left:40px; top:80px; width:330px;">
+  <span class="etiqueta">Cliente</span>
+  <h3>Formulários</h3>
+  <div class="sub">Abertos pelo celular, sem login</div>
+  <ul>
+    <li><b>Fazer uma reserva</b></li>
+    <li><b>Responder à confirmação</b> em texto livre</li>
+    <li><b>Entrar na fila</b> e ver a espera</li>
+  </ul>
+</div>
+
+<div class="caixa" style="left:40px; top:460px; width:330px;">
+  <span class="etiqueta">Restaurante</span>
+  <h3>Painel da recepção</h3>
+  <div class="sub">Streamlit</div>
+  <ul>
+    <li>Dashboard da noite</li>
+    <li>Recomendação de mesas por turno</li>
+    <li>Reservas por risco, chegada e fila</li>
+    <li>Resumo do turno com IA</li>
+  </ul>
+</div>
+
+<div class="caixa destaque" style="left:550px; top:150px; width:460px;">
+  <span class="etiqueta">Orquestração</span>
+  <h3>n8n · um fluxo com 7 faixas</h3>
+  <div class="sub">Toda leitura e escrita passa por aqui</div>
+  <ul>
+    <li><span class="num">1</span>Nova reserva</li>
+    <li><span class="num">2</span>Mensagens de confirmação</li>
+    <li><span class="num">3</span>Resposta do cliente: IA classifica, regra decide</li>
+    <li><span class="num">4</span>Fila: posição e faixa de espera</li>
+    <li><span class="num cinza">5</span>Painel: dados</li>
+    <li><span class="num cinza">6</span>Painel: ações</li>
+    <li><span class="num cinza">7</span>Painel: resumo com IA</li>
+  </ul>
+</div>
+
+<div class="caixa" style="left:1190px; top:204px; width:370px;">
+  <span class="etiqueta">Dados</span>
+  <h3>Google Sheets</h3>
+  <div class="sub">Banco de dados do protótipo</div>
+  <ul>
+    <li><b>config</b>: mesas, risco aceito, chuva</li>
+    <li><b>modelo</b>: coeficientes e métricas</li>
+    <li><b>reservas</b>: risco calculado por fórmula</li>
+    <li><b>fila</b> e <b>log_ia</b> (auditoria da IA)</li>
+  </ul>
+</div>
+
+<div class="caixa" style="left:1190px; top:556px; width:370px;">
+  <span class="etiqueta">IA generativa</span>
+  <h3>Gemini</h3>
+  <div class="sub">gemini-3.1-flash-lite, via API REST</div>
+  <ul>
+    <li>Classifica respostas dos clientes</li>
+    <li>Resume os números do turno</li>
+    <li>Nunca escreve na planilha</li>
+  </ul>
+</div>
+
+<div class="caixa" style="left:1190px; top:20px; width:370px; padding:16px 24px;">
+  <span class="etiqueta">Estatística</span>
+  <h3>Modelo em Python</h3>
+  <div class="sub">Regressão logística · Poisson-binomial · Erlang C</div>
+</div>
+
+<span class="rotulo" style="left:420px; top:198px;">envia</span>
+<span class="rotulo" style="left:428px; top:518px;">token</span>
+<span class="rotulo" style="left:1052px; top:301px;">lê e grava</span>
+<span class="rotulo" style="left:1036px; top:584px;">só números ou<br>texto validado</span>
+<span class="rotulo" style="left:1390px; top:168px;">coeficientes</span>
+</body></html>
