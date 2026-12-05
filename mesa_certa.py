@@ -1,5 +1,5 @@
 """
-Mesa Certa | Etapa 1: o "cérebro" estatístico
+Mesa Certa | núcleo estatístico
 
 Este arquivo junta as três peças da solução:
 
@@ -11,10 +11,10 @@ e uma regra de decisão, recomendar(), que diz quantas mesas reservadas dá para
 ceder à fila sem passar do risco que o dono do restaurante aceita.
 
 Princípio do projeto: "IA nas pontas, estatística no meio".
-Nada aqui usa IA generativa. O Claude só interpreta mensagens (entrada) e
-explica a recomendação (saída); quem decide é esta conta.
+Nada aqui usa IA generativa. A IA (Gemini, chamada pelo n8n) só interpreta
+mensagens (entrada) e resume a recomendação (saída); quem decide é esta conta.
 
-Simplificações assumidas (fale delas na apresentação):
+Simplificações assumidas:
   - Todas as mesas são iguais (não diferenciamos mesa de 2 e de 6 lugares).
   - Cada turno de 1 hora é analisado separadamente, com taxa de chegada constante.
   - Duração da refeição exponencial (premissa do M/M/c). Na vida real ela é mais

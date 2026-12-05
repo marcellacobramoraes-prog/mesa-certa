@@ -48,7 +48,7 @@ const checar = (cond, msg) => { console.log((cond ? '  OK   ' : '  FALHOU ') + m
   console.log('\nFluxo 1 | Nova reserva');
   const wf1 = fluxo('1_nova_reserva.json');
   const [res] = await rodar(wf1, 'Montar reserva', {
-    'Formulário de reserva': [{ nome: '  Gestor <b>iFood</b> ', turno: '20:00', pessoas: '4', historico: 'Já faltou 2 vezes' }],
+    'Formulário de reserva': [{ nome: '  Cliente <b>Teste</b> ', turno: '20:00', pessoas: '4', historico: 'Já faltou 2 vezes' }],
     'Ler config': config,
   });
   checar(/^R\d{6}$/.test(res.id_reserva), `id gerado: ${res.id_reserva}`);
@@ -145,7 +145,7 @@ const checar = (cond, msg) => { console.log((cond ? '  OK   ' : '  FALHOU ') + m
   console.log('\nFluxo 4 | Entrar na fila');
   const wf4 = fluxo('4_entrar_na_fila.json');
   const [g] = await rodar(wf4, 'Calcular espera', {
-    'Formulário da fila': [{ nome: 'Gestor', pessoas: '3', turno: '20:00' }],
+    'Formulário da fila': [{ nome: 'Bruno', pessoas: '3', turno: '20:00' }],
     'Ler config': config, 'Ler reservas': reservas, 'Ler fila': fila,
   });
   checar(g.detalhes.mesas_cedidas === 1 && g.detalhes.mesas_para_fila === 9, `cede ${g.detalhes.mesas_cedidas} mesa (9 na fila), igual ao Python`);
@@ -153,7 +153,7 @@ const checar = (cond, msg) => { console.log((cond ? '  OK   ' : '  FALHOU ') + m
   checar(g.detalhes.mensagem_cliente.includes('3º grupo') && g.detalhes.mensagem_cliente.includes('mesa-certa-reserva'), 'mensagem com posição e link para reservar');
   const comChuva = reservas.map(r => ({ ...r, p_no_show: esperado.noite.find(x => x.id_reserva === r.id_reserva).p_chuva }));
   const [g2] = await rodar(wf4, 'Calcular espera', {
-    'Formulário da fila': [{ nome: 'Gestor', pessoas: '3', turno: '20:00' }],
+    'Formulário da fila': [{ nome: 'Bruno', pessoas: '3', turno: '20:00' }],
     'Ler config': config, 'Ler reservas': comChuva, 'Ler fila': fila,
   });
   checar(g2.detalhes.mesas_cedidas === 2 && g2.espera_estimada_min < g.espera_estimada_min, `com chuva cede 2 mesas e a espera cai para ${g2.espera_estimada_min} min`);

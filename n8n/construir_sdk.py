@@ -1,6 +1,6 @@
 """
 Mesa Certa | gera o código dos 4 fluxos no formato do n8n Workflow SDK
-(usado para criar os fluxos direto na conta do n8n pela conexão com o Claude).
+(formato aceito pelo servidor MCP do n8n para criar fluxos).
 
 Mesma lógica do construir_fluxos.py: o JavaScript dos nós vem de n8n/js
 e o prompt de n8n/prompts. Saída: n8n/sdk/*.ts

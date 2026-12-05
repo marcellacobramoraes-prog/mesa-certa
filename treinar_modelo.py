@@ -1,5 +1,5 @@
 """
-Mesa Certa | Etapa 1: modelo de no-show
+Mesa Certa | modelo de no-show
 
 O que este script faz, em ordem:
   1. Separa o histórico em treino (70%) e teste (30%)

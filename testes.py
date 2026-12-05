@@ -1,5 +1,5 @@
 """
-Mesa Certa | Etapa 1: testes de sanidade
+Mesa Certa | testes de sanidade
 
 Cada teste confere uma peça por um caminho INDEPENDENTE:
   1. Poisson-binomial exata x simulação de Monte Carlo

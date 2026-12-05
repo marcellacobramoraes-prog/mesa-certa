@@ -1,5 +1,5 @@
 """
-Mesa Certa | Etapa 3: gera os 4 fluxos do n8n (arquivos .json para importar)
+Mesa Certa | gera os 4 fluxos do n8n (arquivos .json para importar)
 
 Por que gerar por script em vez de montar à mão?
 - O código JavaScript dos nós fica em arquivos separados (n8n/js), fáceis de ler e testar.

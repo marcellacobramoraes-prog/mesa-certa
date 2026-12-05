@@ -1,109 +1,163 @@
 # Mesa Certa
 
-Solução para o case AI Builder do iFood Comer Fora.
-A dor: **mesa reservada vazia enquanto existe fila na porta.**
-O princípio: **IA nas pontas, estatística no meio.** Quem decide é a conta deste repositório; a IA generativa (Gemini, pelo n8n) só interpreta as mensagens dos clientes e explica a recomendação.
+Previsão de no-show e gestão de fila para restaurantes com reserva. Protótipo desenvolvido para o case AI Builder do iFood Comer Fora.
 
-## Como rodar
+## O problema
 
-**No computador**
+Em noites cheias, o restaurante convive com duas perdas ao mesmo tempo: **mesas reservadas vazias** por clientes que não aparecem e **fila na porta** de quem chegou sem reserva. Sem saber quem vai faltar, a casa escolhe no escuro entre segurar a mesa (perde receita e aumenta a espera) e liberá-la (arrisca deixar sem lugar quem reservou).
+
+## A solução
+
+1. **Prever** a chance de falta de cada reserva com regressão logística.
+2. **Decidir** quantas mesas reservadas podem ser cedidas à fila sem passar do risco que o restaurante aceita, combinando a distribuição Poisson-binomial das faltas com um modelo de fila M/M/c.
+3. **Agir** antes do turno: pedir confirmação às reservas de maior risco e interpretar as respostas em texto livre.
+4. **Acompanhar** o turno num painel da recepção, com a recomendação, as reservas por risco e a fila.
+
+Princípio de projeto: **IA nas pontas, estatística no meio.** A IA generativa (Gemini) só interpreta as mensagens dos clientes e resume a situação do turno. Toda decisão vem do modelo estatístico e de regras fixas, que são auditáveis.
+
+## Demonstração
+
+| O que | Quem usa | Link |
+|---|---|---|
+| Fazer uma reserva | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-reserva |
+| Responder à confirmação (exemplo: reserva N009) | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-resposta?codigo=N009 |
+| Entrar na fila de espera | Cliente | https://marcellacobra.app.n8n.cloud/form/mesa-certa-fila |
+| Mensagens de confirmação do turno | Restaurante | https://marcellacobra.app.n8n.cloud/webhook/mesa-certa-confirmacoes |
+
+Abrir a página de mensagens de confirmação registra o envio na planilha. Restaurante e clientes são fictícios.
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    cliente["Cliente<br/>formulários"] --> n8n["n8n<br/>fluxo com 7 faixas"]
+    painel["Painel da recepção<br/>Streamlit"] -- "token" --> n8n
+    n8n <--> planilha[("Google Sheets<br/>config, modelo, reservas,<br/>fila, log_ia")]
+    n8n <--> gemini["Gemini<br/>classifica e resume"]
+    python["Modelo em Python<br/>treinar_modelo.py"] -- "coeficientes" --> planilha
 ```
-pip install -r requirements.txt
-python gerar_dados.py      # cria os dados sintéticos em dados/
-python treinar_modelo.py   # ajusta o modelo e salva em modelo/
-python mesa_certa.py       # demonstração do turno das 20h, com e sem chuva
-python testes.py           # confere tudo por caminhos independentes
-```
 
-**No Google Colab**: suba os arquivos `.py` e o `requirements.txt`, rode `!pip install statsmodels` e depois `!python gerar_dados.py`, `!python treinar_modelo.py`, e assim por diante.
-
-## Mapa dos arquivos
-
-| Arquivo | O que faz |
+| Componente | Papel |
 |---|---|
-| `gerar_dados.py` | Cria 8.000 reservas históricas a partir de premissas escolhidas por nós, mais uma sexta-feira de exemplo com 28 reservas |
-| `treinar_modelo.py` | Regressão logística, odds ratios, AUC, Brier, calibração e exportação dos coeficientes |
-| `mesa_certa.py` | Probabilidade de falta, distribuição de faltas (Poisson-binomial), fila (Erlang C) e a regra de decisão |
-| `testes.py` | Confere cada peça contra uma simulação independente |
-| `modelo/coeficientes.json` | O que o n8n e o painel vão usar para calcular o risco de cada reserva |
-| `modelo/calibracao.png` | Gráfico para o slide: previsto x observado |
+| **Python** (`gerar_dados.py`, `treinar_modelo.py`, `mesa_certa.py`) | Gera os dados sintéticos, ajusta a regressão logística e implementa a regra de decisão |
+| **Google Sheets** | Banco de dados. A coluna `p_no_show` da aba `reservas` é calculada pela própria planilha, com os coeficientes do modelo, e muda na hora quando o cliente confirma ou começa a chover |
+| **n8n** | Orquestra tudo: formulários do cliente, mensagens de confirmação, chamadas ao Gemini e as rotas usadas pelo painel. Detalhes em [`n8n/README.md`](n8n/README.md) |
+| **Gemini** (`gemini-3.1-flash-lite`) | Interpreta respostas em texto livre e escreve o resumo do turno |
+| **Streamlit** (`painel/`) | Painel da recepção. Não acessa a planilha nem a chave do Gemini: tudo passa pelo n8n, protegido por token |
 
-## Resultados
+## Como a decisão é tomada
 
-**Modelo de no-show (base de teste, 2.400 reservas)**
+1. **Chance de falta de cada reserva** (regressão logística). Variáveis: dias de antecedência, tamanho do grupo, primeira reserva no restaurante, faltas anteriores, fim de semana, chuva e confirmação.
+2. **Quantas reservas devem faltar no turno.** Cada reserva é uma Bernoulli com a sua própria probabilidade; a soma segue uma **Poisson-binomial**, calculada exatamente por programação dinâmica.
+3. **Risco de ceder k mesas** = P(faltas < k), isto é, a chance de um cliente com reserva chegar e não encontrar mesa.
+4. **Espera da fila** com k mesas cedidas: modelo **M/M/c** (fórmula de Erlang C), com chegadas de grupos sem reserva por hora e duração média da refeição.
+5. **Regra:** entre as opções com risco até o limite do restaurante (padrão de 10%), escolhe a menor cessão que deixa a espera média a até 1 minuto da melhor espera possível.
+6. **Espera informada a quem entra na fila:** com n grupos na frente e c mesas atendendo a fila, a espera segue uma distribuição Erlang(n + 1, c / duração). O cliente vê a faixa entre os percentis 20 e 80.
+
+## Uso de IA generativa
+
+| Onde | O que a IA faz | O que ela não faz |
+|---|---|---|
+| Resposta do cliente à confirmação | Classifica a mensagem em JSON: vai comparecer, atraso, novo tamanho do grupo, certeza e um resumo | Não escreve na planilha. Uma regra fixa decide: confirma só sem certeza baixa, cancela só com certeza alta e, na dúvida, nada muda e a equipe confere |
+| Resumo do turno no painel | Transforma os números já calculados em poucas frases para a equipe | Não calcula nem muda a recomendação. Recebe apenas números e nomes curtos, validados pelo n8n |
+
+**Proteções implementadas**
+- Texto do cliente entre delimitadores, com instrução para tratá-lo apenas como dado.
+- Segunda camada contra injeção de instruções, no código e sem depender da IA.
+- Validação do formato e dos limites de cada campo devolvido.
+- Novas tentativas e tempo-limite nas chamadas ao Gemini; se a IA falhar, a reserva fica para a equipe conferir.
+- Registro de toda entrada, interpretação, decisão, modelo, versão do prompt e resposta bruta na aba `log_ia`.
+- Rotas do painel protegidas por token; nenhuma chave no repositório.
+
+A evolução dos prompts e os testes reais, incluindo uma tentativa de manipulação que levou à versão 2, estão em [`n8n/prompts/HISTORICO.md`](n8n/prompts/HISTORICO.md).
+
+## Painel da recepção
+
+| Aba | Conteúdo |
+|---|---|
+| Dashboard geral | Indicadores da noite, uso das mesas por turno (reservadas, cedidas à fila, livres), espera média antes e depois da recomendação e resumo por turno |
+| Operação do turno | Recomendação, reservas ordenadas por risco com a resposta interpretada do cliente, registro de chegada e decomposição do risco de cada reserva nos fatores do modelo |
+| Fila de espera | Grupos em espera, chamada do próximo e desistências |
+| Como o modelo decide | Distribuição Poisson-binomial das faltas, tabela risco x espera e qualidade do modelo |
+| Resumo com IA | Resumo do turno escrito pelo Gemini a partir dos números do painel |
+
+A opção "Está chovendo" atualiza a planilha, e a chance de falta de todas as reservas é recalculada.
+
+## Resultados do modelo
+
+**Base de teste: 2.400 reservas sintéticas**
 - AUC = 0,75: o modelo ordena bem quem tem mais chance de faltar.
-- Brier = 0,096, contra 0,107 de um modelo que chuta sempre a média.
-- Faltas previstas 284, observadas 291: a soma das probabilidades bate com a realidade. Isso é essencial, porque o painel soma probabilidades.
-- Os 8 coeficientes verdadeiros caíram dentro do IC 95% no treino.
+- Brier = 0,096, contra 0,107 de um modelo que prevê sempre a taxa média.
+- Faltas previstas 284, observadas 291. A soma das probabilidades está calibrada, o que é essencial porque a regra de decisão soma probabilidades.
+- Os 8 coeficientes verdadeiros, usados para gerar os dados, ficaram dentro do intervalo de confiança de 95%.
 
-**Como ler as odds ratios** (cuidado: odds não é probabilidade)
-- Cada falta anterior multiplica a *chance* (odds) de faltar por cerca de 2,2.
-- Confirmar a reserva multiplica a chance por 0,22, ou seja, reduz cerca de 78%.
-- 10 dias a mais de antecedência multiplicam a chance por cerca de 1,8 (1,063 elevado a 10).
-- Fim de semana teve p = 0,06: o efeito existe nas premissas (-0,25), mas a amostra não teve poder para detectá-lo com 5% de significância. Bom exemplo para comentar.
+**Leitura das razões de chances** (odds não é probabilidade)
+- Cada falta anterior multiplica a chance de faltar por cerca de 2,2.
+- Confirmar a reserva multiplica a chance por 0,22, uma redução de cerca de 78%.
+- 10 dias a mais de antecedência multiplicam a chance por cerca de 1,8.
+- Fim de semana teve p = 0,06: o efeito existe nas premissas (−0,25), mas a amostra não teve poder para detectá-lo a 5% de significância.
 
-**Decisão no turno das 20h** (20 mesas, 12 reservas, 5 grupos/h sem reserva, refeição de 75 min)
+**Exemplo: turno das 20h** (20 mesas, 12 reservas, 5 grupos por hora sem reserva, refeição média de 75 min)
 
 | Cenário | Faltas esperadas | Mesas cedidas à fila | Risco | Espera média |
 |---|---|---|---|---|
 | Sem ceder mesas | 2,4 | 0 | 0% | 17,9 min |
-| Sem chuva | 2,4 | 1 (Lia, 62%) | 4,6% | 6,4 min |
-| Com chuva | 3,4 | 2 (Lia e Karen) | 8,0% | 2,5 min |
+| Recomendação, sem chuva | 2,4 | 1 | 4,6% | 6,4 min |
+| Recomendação, com chuva | 3,4 | 2 | 8,0% | 2,5 min |
 
-"Risco" = chance de um cliente com reserva chegar e não encontrar mesa. O dono escolhe o máximo aceitável (padrão: 10%).
-A virada "começou a chover" é uma ótima mudança ao vivo para a demo.
+## Premissas e limitações
 
-## Premissas e limitações (fale delas antes que perguntem)
+1. **Dados sintéticos.** O modelo demonstra que o pipeline funciona, não que prevê o comportamento real. Com dados reais, as mesmas etapas se repetem.
+2. **Mesas iguais.** O protótipo não diferencia mesas de 2 e de 6 lugares.
+3. **Turnos de 1 hora** analisados separadamente, com taxa de chegada constante.
+4. **Duração da refeição exponencial** (premissa do M/M/c). A simulação em `testes.py` mostra que, com duração menos variável, a espera real é menor (10,6 min em vez de 17,9), ou seja, o modelo é conservador. Uma evolução possível é a aproximação de Allen-Cunneen.
+5. **Faltas independentes** entre reservas.
+6. **A chuva afeta apenas o no-show**, não a quantidade de grupos sem reserva.
 
-1. **Dados sintéticos.** O modelo prova que o pipeline funciona, não que prevê o mundo real. Com dados reais, as mesmas etapas se repetem.
-2. **Mesas iguais.** Não diferenciamos mesa de 2 e de 6 lugares.
-3. **Turnos de 1 hora** analisados separadamente, com chegada constante dentro do turno.
-4. **Refeição com duração exponencial** (premissa do M/M/c). O `testes.py` mostra que, se a duração variar menos (mais realista), a espera real é menor: 10,6 min em vez de 17,9. Ou seja, o modelo é **conservador**. Uma evolução possível é a aproximação de Allen-Cunneen, que multiplica a espera por (1 + CV²)/2.
-5. **Faltas independentes** entre reservas (um grupo de amigos que desiste junto quebraria isso).
-6. **Chuva só mexe no no-show**, não na quantidade de gente que chega sem reserva.
+## Dados
 
-## Etapa 2: banco de dados (Google Sheets)
+O case proíbe dados reais do iFood e dados pessoais. Todo o histórico (8.000 reservas) é gerado por `gerar_dados.py` a partir de coeficientes conhecidos, o que permite verificar se o modelo os recupera. Nomes de clientes e o restaurante "Cantina Exemplo" são fictícios.
 
-Planilha "Mesa Certa Base", com 5 abas:
-- `config`: parâmetros do restaurante (valores em azul são entradas, como mesas, risco máximo, chuva e o modelo de IA).
-- `modelo`: coeficientes da regressão, odds ratios por fórmula e métricas de teste.
-- `reservas`: uma linha por reserva. A coluna `p_no_show` é calculada pela própria planilha, com a mesma fórmula do Python, e muda na hora se a chuva mudar ou o cliente confirmar.
-- `fila`: grupos esperando mesa.
-- `log_ia`: tudo o que a IA recebeu e respondeu, com a decisão tomada e a versão do prompt.
+## Estrutura do repositório
 
-## Etapa 3: fluxos do n8n
+```
+mesa-certa/
+├── gerar_dados.py          dados sintéticos: histórico de 8.000 reservas e uma sexta-feira de exemplo
+├── treinar_modelo.py       regressão logística, métricas, calibração e exportação dos coeficientes
+├── mesa_certa.py           chance de falta, Poisson-binomial, Erlang C e regra de decisão
+├── testes.py               confere cada peça contra simulações independentes
+├── dados/                  dados gerados e parâmetros do restaurante
+├── modelo/                 coeficientes.json e gráfico de calibração
+├── n8n/                    código dos nós, prompts, geradores dos fluxos e testes
+└── painel/                 painel da recepção em Streamlit e seus testes
+```
 
-Veja `n8n/README.md`. Tudo roda num fluxo só, **Case iFood | Mesa Certa (completo)**, com 7 faixas: nova reserva, confirmações, resposta do cliente com Gemini, fila e, para o painel, dados, ações e resumo com IA.
+## Como rodar
 
-## Etapa 4: painel da recepção (Streamlit)
+**Modelo estatístico**
+```
+pip install -r requirements.txt
+python gerar_dados.py      # cria os dados sintéticos em dados/
+python treinar_modelo.py   # ajusta o modelo e salva em modelo/
+python mesa_certa.py       # exemplo do turno das 20h, com e sem chuva
+python testes.py           # testes por caminhos independentes
+```
 
-`painel/app.py` é o que a equipe do restaurante usa durante o turno. Visual no estilo do Portal do Parceiro (vermelho, branco e cinza, fonte Plus Jakarta Sans), sem emojis.
-- **Dashboard geral:** a noite inteira consolidada: reservas, faltas esperadas, mesas liberadas para a fila, confirmações a enviar, uso das mesas por turno e espera média antes e depois da recomendação.
-- **Recomendação do turno:** quantas mesas reservadas ceder para a fila, com o risco e a espera antes e depois.
-- **Reservas** ordenadas pela chance de falta, com o que o cliente respondeu (interpretado pela IA) e botões de "chegou", "faltou" e "desfazer".
-- **Por que essa chance?** decompõe a chance de cada reserva nos fatores da regressão logística (quanto cada um multiplica as chances).
-- **Fila** com "sentar o próximo" e "desistiu".
-- **Por que essa recomendação:** a distribuição Poisson-binomial das faltas e a tabela risco x espera para cada número de mesas cedidas.
-- **Resumo com IA:** o Gemini transforma os números num recado curto. Ele não muda a recomendação, e o n8n só deixa passar números e nomes curtos.
-- **Está chovendo:** muda a chuva na planilha, e a chance de falta de todas as reservas é recalculada na hora.
+**Painel**
+```
+pip install -r painel/requirements.txt
+streamlit run painel/app.py
+```
+Sem configuração, o painel abre em modo de demonstração com `painel/exemplo_dados.json`. Para ligá-lo ao n8n, defina `N8N_URL` e `PAINEL_TOKEN` em `.streamlit/secrets.toml` (fora do controle de versão) ou nos Secrets do Streamlit Community Cloud. O token é o valor de `token_painel` na aba `config`.
 
-O painel não tem acesso direto à planilha nem à chave do Gemini: tudo passa pelas faixas 5 a 7 do n8n, protegidas pela senha `token_painel` da aba `config`.
+**Fluxos do n8n:** ver [`n8n/README.md`](n8n/README.md).
 
-**Rodar no computador:** `pip install -r painel/requirements.txt` e `streamlit run painel/app.py`. Sem configuração, abre em modo de demonstração com `painel/exemplo_dados.json`. Para ligar no n8n, crie `.streamlit/secrets.toml` (já está no `.gitignore`) com `N8N_URL` e `PAINEL_TOKEN`.
+**Testes**
 
-**Testes:** `python painel/testar_painel.py` (contas, modo de demonstração e um n8n simulado) e `node n8n/testes/testar_painel.js` (nós de código das faixas 5 a 7).
-
-### Publicar no Streamlit Community Cloud
-1. Entre em share.streamlit.io com a conta do GitHub.
-2. **Create app**, escolha o repositório `mesa-certa`, branch `main` e o arquivo `painel/app.py`. Em **App URL**, dê um nome fácil, por exemplo `mesa-certa-ifood`.
-3. Em **Advanced settings > Secrets**, cole as duas linhas abaixo, trocando o valor da senha pelo da célula B16 da aba `config`:
-   ```
-   N8N_URL = "https://marcellacobra.app.n8n.cloud"
-   PAINEL_TOKEN = "valor da célula B16"
-   ```
-4. **Deploy**. Leva uns 3 minutos. Se o painel abrir sem o aviso de "modo de demonstração", está ligado no n8n.
-5. O Community Cloud põe o app para dormir depois de 12 horas sem visitas. No dia da apresentação, abra o link um pouco antes para ele já estar acordado.
-
-## Próximas etapas
-
-- **Etapa 5:** business case no Excel, slide do processo e ensaio.
+| Comando | O que confere |
+|---|---|
+| `python testes.py` | Poisson-binomial e Erlang C contra simulação; recuperação dos coeficientes |
+| `node n8n/testes/testar_cerebro.js n8n/testes/esperado.json` | A estatística em JavaScript dá os mesmos números do Python |
+| `node n8n/testes/testar_fluxos.js n8n/testes/esperado.json` | Nós de código das faixas 1 a 4, incluindo os casos de injeção |
+| `node n8n/testes/testar_painel.js` | Nós de código das faixas 5 a 7 (dados, ações e resumo do painel) |
+| `python painel/testar_painel.py` | Contas do painel, modo de demonstração e integração com um n8n simulado |

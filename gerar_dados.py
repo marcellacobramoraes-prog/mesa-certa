@@ -1,5 +1,5 @@
 """
-Mesa Certa | Etapa 1: geração de dados sintéticos
+Mesa Certa | geração de dados sintéticos
 
 Por que dados sintéticos?
 O case proíbe dados reais do iFood e dados pessoais. Então nós CRIAMOS um
@@ -114,7 +114,7 @@ NOMES = ["Ana", "Bruno", "Carla", "Diego", "Elisa", "Fábio", "Gabi", "Heitor",
          "Rafa", "Sofia", "Tiago", "Vera", "Wagner", "Yasmin", "Zeca", "Lia",
          "Caio", "Duda", "Enzo", "Flora"]
 
-# O turno das 20h é montado à mão para a demo contar uma história clara:
+# O turno das 20h é montado à mão para ter casos bem distintos:
 # poucas reservas de risco alto (Lia, Karen, Otávio) no meio de várias tranquilas.
 TURNO_20H = pd.DataFrame(
     [  # nome,     antecedência, grupo, primeira, faltas anteriores
